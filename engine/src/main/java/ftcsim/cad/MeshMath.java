@@ -185,37 +185,66 @@ public final class MeshMath {
         return out;
     }
 
+    /** How many times a part may be cut in two (so at most 2^4 = 16 boxes per part). */
+    private static final int MAX_SPLIT_DEPTH = 4;
+    /** A cut is kept when its two boxes together are at most this share of the whole box. */
+    private static final double SPLIT_GAIN = 0.7;
+    /** Where the cuts are tried, as a share of the part's triangles along each axis. */
+    private static final double[] SPLIT_AT = {0.25, 0.5, 0.75};
+
     private static void fit(float[] p, int[] ix, int[] tris, double minThickness, int depth, List<Box> out) {
         int[] sub = new int[tris.length * 3];
         for (int i = 0; i < tris.length; i++) System.arraycopy(ix, tris[i] * 3, sub, i * 3, 3);
-        Box box = obb(p, sub, minThickness);
-        if (depth < 3 && tris.length >= 8) {
-            // Split along the longest axis at the median triangle and keep the halves if they
-            // hug the part clearly better than the whole box does.
-            int longest = 0;
-            for (int k = 1; k < 3; k++) if (box.size()[k] > box.size()[longest]) longest = k;
-            double[] axis = {box.rotation()[longest], box.rotation()[3 + longest], box.rotation()[6 + longest]};
+        Box box = principalBox(p, sub, minThickness);
+        if (depth < MAX_SPLIT_DEPTH && tris.length >= 8) {
+            // Try cutting the part across each of its box's axes, a quarter, half and three
+            // quarters of the way through its triangles, and keep the cut whose two boxes hug it
+            // best, if they are clearly smaller than the whole box. A part shaped like an L or a
+            // frame (a bar across the top with a leg down one side) comes apart at its corner this
+            // way; cutting only across its longest side would leave a smaller L, and one box
+            // around an L fills the empty corner, which then collides with what the part misses.
+            int[] bestLeft = null, bestRight = null;
+            double bestVolume = SPLIT_GAIN * box.volume();
             double[] keys = new double[tris.length];
             Integer[] order = new Integer[tris.length];
-            for (int i = 0; i < tris.length; i++) {
-                int t = tris[i];
-                double[] g = Geom3.scale(Geom3.add(Geom3.add(vertex(p, ix[t * 3]), vertex(p, ix[t * 3 + 1])), vertex(p, ix[t * 3 + 2])), 1 / 3.0);
-                keys[i] = Geom3.dot(g, axis);
-                order[i] = i;
+            for (int k = 0; k < 3; k++) {
+                double[] axis = {box.rotation()[k], box.rotation()[3 + k], box.rotation()[6 + k]};
+                for (int i = 0; i < tris.length; i++) {
+                    int t = tris[i];
+                    double[] g = Geom3.scale(Geom3.add(Geom3.add(vertex(p, ix[t * 3]), vertex(p, ix[t * 3 + 1])), vertex(p, ix[t * 3 + 2])), 1 / 3.0);
+                    keys[i] = Geom3.dot(g, axis);
+                    order[i] = i;
+                }
+                Arrays.sort(order, (a, b) -> Double.compare(keys[a], keys[b]));
+                for (double cut : SPLIT_AT) {
+                    int n = Math.max(4, Math.min(tris.length - 4, (int) Math.round(cut * tris.length)));
+                    int[] left = new int[n], right = new int[tris.length - n];
+                    for (int i = 0; i < n; i++) left[i] = tris[order[i]];
+                    for (int i = n; i < tris.length; i++) right[i - n] = tris[order[i]];
+                    // Each half gets its own box: measured along the whole box's axes instead, the
+                    // halves of a part whose box is diagonal look no smaller, and no cut is kept.
+                    double v = principalBox(p, gather(ix, left), minThickness).volume()
+                            + principalBox(p, gather(ix, right), minThickness).volume();
+                    if (v < bestVolume) {
+                        bestVolume = v;
+                        bestLeft = left;
+                        bestRight = right;
+                    }
+                }
             }
-            Arrays.sort(order, (a, b) -> Double.compare(keys[a], keys[b]));
-            int half = tris.length / 2;
-            int[] left = new int[half], right = new int[tris.length - half];
-            for (int i = 0; i < half; i++) left[i] = tris[order[i]];
-            for (int i = half; i < tris.length; i++) right[i - half] = tris[order[i]];
-            Box bl = obb(p, gather(ix, left), minThickness), br = obb(p, gather(ix, right), minThickness);
-            if (bl.volume() + br.volume() < 0.6 * box.volume()) {
-                fit(p, ix, left, minThickness, depth + 1, out);
-                fit(p, ix, right, minThickness, depth + 1, out);
+            if (bestLeft != null) {
+                fit(p, ix, bestLeft, minThickness, depth + 1, out);
+                fit(p, ix, bestRight, minThickness, depth + 1, out);
                 return;
             }
         }
-        out.add(box);
+        // Whether to split is judged on the quick boxes; the box kept is fitted closely.
+        out.add(obb(p, sub, minThickness));
+    }
+
+    /** The box along the principal axes alone: quick, and good for a long part. */
+    private static Box principalBox(float[] p, int[] triangles, double minThickness) {
+        return boxAlong(p, triangles, principalAxes(p, triangles).rotation(), minThickness);
     }
 
     private static int[] gather(int[] ix, int[] tris) {
@@ -224,10 +253,146 @@ public final class MeshMath {
         return sub;
     }
 
-    /** The oriented bounding box of the vertices the triangles use, along their principal axes. */
+    /**
+     * The oriented bounding box of the vertices the triangles use. It starts along their principal
+     * axes, which fit a long part well. A part about as wide as it is tall (a squarish plate) has
+     * no clear long axis, and its principal axes can come out diagonal, which makes a box whose
+     * corners reach well past the part: a plate flush with the robot's side then gets a box poking
+     * out of it. So the box is also turned about each of its axes to the smallest one that holds
+     * the part, and the smallest of all is kept.
+     */
     public static Box obb(float[] p, int[] triangles, double minThickness) {
-        Axes ax = principalAxes(p, triangles);
-        double[] r = ax.rotation();
+        double[] r = principalAxes(p, triangles).rotation();
+        Box best = boxAlong(p, triangles, r, minThickness);
+        for (int k = 0; k < 3; k++) {
+            Box b = turnedToFit(p, triangles, r, k, minThickness);
+            if (b != null && b.volume() < best.volume() - 1e-12) best = b;
+        }
+        return best;
+    }
+
+    /**
+     * The smallest box with axis {@code k} of {@code r} kept and the other two turned about it:
+     * the smallest rectangle around the part seen along that axis, which has a side along an edge
+     * of the outline's convex hull. Null when the part is too small to tell.
+     */
+    private static Box turnedToFit(float[] p, int[] triangles, double[] r, int k, double minThickness) {
+        int k1 = (k + 1) % 3, k2 = (k + 2) % 3;
+        double[] a = {r[k], r[3 + k], r[6 + k]}, u0 = {r[k1], r[3 + k1], r[6 + k1]}, v0 = {r[k2], r[3 + k2], r[6 + k2]};
+        java.util.BitSet seen = new java.util.BitSet(p.length / 3);
+        int n = 0;
+        for (int i : triangles) if (!seen.get(i)) { seen.set(i); n++; }
+        double[] pu = new double[n], pv = new double[n];
+        double aLo = Double.MAX_VALUE, aHi = -Double.MAX_VALUE;
+        int m = 0;
+        for (int i = seen.nextSetBit(0); i >= 0; i = seen.nextSetBit(i + 1)) {
+            double x = p[i * 3], y = p[i * 3 + 1], z = p[i * 3 + 2];
+            double d = a[0] * x + a[1] * y + a[2] * z;
+            aLo = Math.min(aLo, d);
+            aHi = Math.max(aHi, d);
+            pu[m] = u0[0] * x + u0[1] * y + u0[2] * z;
+            pv[m] = v0[0] * x + v0[1] * y + v0[2] * z;
+            m++;
+        }
+        int[] hull = convexHull(pu, pv);
+        if (hull.length < 3) return null;
+        double bestArea = Double.MAX_VALUE, bestC = 1, bestS = 0;
+        double[] bestMid = null, bestSize = null;
+        for (int h = 0; h < hull.length; h++) {
+            int i = hull[h], j = hull[(h + 1) % hull.length];
+            double du = pu[j] - pu[i], dv = pv[j] - pv[i], len = Math.hypot(du, dv);
+            if (len < 1e-12) continue;
+            double c = du / len, s = dv / len;
+            double uLo = Double.MAX_VALUE, uHi = -Double.MAX_VALUE, vLo = Double.MAX_VALUE, vHi = -Double.MAX_VALUE;
+            for (int q : hull) {
+                double x = c * pu[q] + s * pv[q], y = -s * pu[q] + c * pv[q];
+                uLo = Math.min(uLo, x);
+                uHi = Math.max(uHi, x);
+                vLo = Math.min(vLo, y);
+                vHi = Math.max(vHi, y);
+            }
+            double su = Math.max(minThickness, uHi - uLo), sv = Math.max(minThickness, vHi - vLo);
+            if (su * sv < bestArea) {
+                bestArea = su * sv;
+                bestC = c;
+                bestS = s;
+                bestMid = new double[]{(uLo + uHi) / 2, (vLo + vHi) / 2};
+                bestSize = new double[]{su, sv};
+            }
+        }
+        if (bestMid == null) return null;
+        // The turned axes replace columns k1 and k2 (a turn within their plane keeps r a rotation).
+        double[] u = Geom3.add(Geom3.scale(u0, bestC), Geom3.scale(v0, bestS));
+        double[] v = Geom3.add(Geom3.scale(u0, -bestS), Geom3.scale(v0, bestC));
+        double[] rot = r.clone();
+        for (int row = 0; row < 3; row++) {
+            rot[row * 3 + k1] = u[row];
+            rot[row * 3 + k2] = v[row];
+        }
+        double[] size = new double[3];
+        size[k] = Math.max(minThickness, aHi - aLo);
+        size[k1] = bestSize[0];
+        size[k2] = bestSize[1];
+        double[] center = Geom3.add(Geom3.add(Geom3.scale(a, (aLo + aHi) / 2), Geom3.scale(u, bestMid[0])), Geom3.scale(v, bestMid[1]));
+        return new Box(center, rot, size);
+    }
+
+    /** Indices of the convex hull of points (x, y), counter-clockwise (Andrew's monotone chain). */
+    private static int[] convexHull(double[] x, double[] y) {
+        if (x.length < 3) return new int[0];
+        // Points inside the octagon of the outermost points along x, y and the diagonals can't be
+        // on the hull: most of a part's vertices, so the sort below has far fewer to order.
+        // Directions 0..7 counter-clockwise: +x, +x+y, +y, -x+y, -x, -x-y, -y, +x-y.
+        int[] ext = new int[8];
+        double[] best = new double[8];
+        java.util.Arrays.fill(best, -Double.MAX_VALUE);
+        for (int i = 0; i < x.length; i++) {
+            double a = x[i], b = y[i];
+            if (a > best[0]) { best[0] = a; ext[0] = i; }
+            if (a + b > best[1]) { best[1] = a + b; ext[1] = i; }
+            if (b > best[2]) { best[2] = b; ext[2] = i; }
+            if (b - a > best[3]) { best[3] = b - a; ext[3] = i; }
+            if (-a > best[4]) { best[4] = -a; ext[4] = i; }
+            if (-a - b > best[5]) { best[5] = -a - b; ext[5] = i; }
+            if (-b > best[6]) { best[6] = -b; ext[6] = i; }
+            if (a - b > best[7]) { best[7] = a - b; ext[7] = i; }
+        }
+        int[] keep = new int[x.length];
+        int n = 0;
+        for (int i = 0; i < x.length; i++) {
+            boolean inside = true;
+            for (int d = 0; d < 8 && inside; d++) {
+                int a = ext[d], b = ext[(d + 1) % 8];
+                if (a == b) continue;
+                inside = cross(x, y, a, b, i) > 0;   // strictly left of each edge, counter-clockwise
+            }
+            if (!inside) keep[n++] = i;
+        }
+        if (n < 3) return new int[0];
+        Integer[] order = new Integer[n];
+        for (int i = 0; i < n; i++) order[i] = keep[i];
+        Arrays.sort(order, (i, j) -> x[i] != x[j] ? Double.compare(x[i], x[j]) : Double.compare(y[i], y[j]));
+        int[] h = new int[2 * n];
+        int k = 0;
+        for (int t = 0; t < n; t++) {
+            int i = order[t];
+            while (k >= 2 && cross(x, y, h[k - 2], h[k - 1], i) <= 0) k--;
+            h[k++] = i;
+        }
+        for (int t = n - 2, lower = k + 1; t >= 0; t--) {
+            int i = order[t];
+            while (k >= lower && cross(x, y, h[k - 2], h[k - 1], i) <= 0) k--;
+            h[k++] = i;
+        }
+        return Arrays.copyOf(h, Math.max(0, k - 1));
+    }
+
+    private static double cross(double[] x, double[] y, int o, int a, int b) {
+        return (x[a] - x[o]) * (y[b] - y[o]) - (y[a] - y[o]) * (x[b] - x[o]);
+    }
+
+    /** The box around the vertices the triangles use, along the axes of rotation {@code r}. */
+    private static Box boxAlong(float[] p, int[] triangles, double[] r, double minThickness) {
         double[] lo = {Double.MAX_VALUE, Double.MAX_VALUE, Double.MAX_VALUE};
         double[] hi = {-Double.MAX_VALUE, -Double.MAX_VALUE, -Double.MAX_VALUE};
         for (int i : triangles) {

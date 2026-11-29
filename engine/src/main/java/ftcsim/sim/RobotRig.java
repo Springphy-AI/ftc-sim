@@ -305,7 +305,12 @@ public final class RobotRig {
 
     /** A fresh HardwareMap for one OpMode run, as the Robot Controller builds at INIT. */
     public HardwareMap createHardwareMap(HalSession session) {
-        HardwareMap map = new HardwareMap();
+        return createHardwareMap(session, new HardwareMap().appContext);
+    }
+
+    /** The same, with {@code appContext} keeping this robot's SharedPreferences. */
+    public HardwareMap createHardwareMap(HalSession session, android.content.Context appContext) {
+        HardwareMap map = new HardwareMap(appContext);
         Map<SimHub, SimDcMotorController> motorControllers = new LinkedHashMap<>();
         Map<SimHub, SimServoController> servoControllers = new LinkedHashMap<>();
         for (SimHub hub : hubs) {

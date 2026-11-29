@@ -35,6 +35,14 @@ public final class RobotConfig {
      */
     public com.google.gson.JsonElement start;
     /**
+     * Where the balls the robot holds sit, in order (the first one held, which is launched first,
+     * goes on the first spot): {@code [forward, left, height]} in meters in the robot frame (from
+     * the center between the wheels, on the floor), the height being the surface a ball rests on.
+     * Absent, held balls are drawn in a row rising backward from the front of the chassis's top.
+     * Only where they're drawn: picking up, holding and launching don't depend on it.
+     */
+    public List<double[]> heldM;
+    /**
      * The robot's CAD model (a STEP or URDF file). When present, the robot looks like its CAD, its
      * mass properties and collision shape come from it, and its moving parts are rigid bodies on
      * joints. Without it the robot is built from the numbers above. {@code "cad": "cad/x.step"} is
@@ -323,6 +331,11 @@ public final class RobotConfig {
         if (!(drive.wheelDiameterMm > 0)) throw new IllegalArgumentException("drive.wheel_diameter_mm must be positive");
         if (cad == null && drive.trackWidthM / 2 > chassis.widthM / 2) throw new IllegalArgumentException("wheels must fit inside the chassis width");
         if (cad != null && (cad.file == null || cad.file.isBlank())) throw new IllegalArgumentException("cad needs a file (.step, .stp or .urdf)");
+        if (heldM != null) {
+            for (double[] s : heldM) {
+                if (s == null || s.length != 3) throw new IllegalArgumentException("each held_m spot needs 3 numbers: [forward, left, height] in meters");
+            }
+        }
         for (int i = 0; i < devices.size(); i++) {
             Device d = devices.get(i);
             if (d == null || d.type == null || d.name == null) {

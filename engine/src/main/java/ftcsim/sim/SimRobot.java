@@ -389,7 +389,8 @@ public final class SimRobot {
             RobotRig r = rig;
             r.resetForOpMode();
             hal = new HalSession();
-            HardwareMap hw = r.createHardwareMap(hal);
+            // Its own SharedPreferences, as each real robot keeps them on its own Control Hub.
+            HardwareMap hw = r.createHardwareMap(hal, new android.app.Application(Path.of("robot-data", "robot" + (index + 1)).toFile()));
             context.webcams.clear();
             context.webcams.addAll(hw.getAll(WebcamName.class));
             telemetry = OpModeAccess.get().telemetryOf(opMode);

@@ -34,7 +34,10 @@ class ApiConformanceTest {
     /** Members the simulator must add; none of them is usable from TeamCode in practice. */
     private static final Set<String> ALLOWED = Set.of(
             // Robot code never constructs a HardwareMap; the real constructor needs an Android Context.
-            "com.qualcomm.robotcore.hardware.HardwareMap#public com.qualcomm.robotcore.hardware.HardwareMap();"
+            "com.qualcomm.robotcore.hardware.HardwareMap#public com.qualcomm.robotcore.hardware.HardwareMap();",
+            // The same, with the Context only (the real one also takes the OpMode manager): each
+            // simulated robot's appContext keeps its own SharedPreferences.
+            "com.qualcomm.robotcore.hardware.HardwareMap#public com.qualcomm.robotcore.hardware.HardwareMap(android.content.Context);"
     );
 
     /**

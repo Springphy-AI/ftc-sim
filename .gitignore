@@ -28,3 +28,6 @@ Thumbs.db
 
 # Frames saved by VisionPortal.saveNextFrameRaw()
 captures/
+
+# What OpModes save with SharedPreferences, per robot (hardwareMap.appContext)
+robot-data/

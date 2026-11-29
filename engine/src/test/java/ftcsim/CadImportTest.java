@@ -926,6 +926,69 @@ class CadImportTest {
         assertEquals(0, off, 0.003, got.name + " axis position");
     }
 
+    @Test
+    void aSquarishPlatesBoxStaysWithinThePlate() {
+        // A 200 mm square plate with a rib across its diagonal: its principal axes run along the
+        // diagonal, and a box along them reaches 100 mm past the plate's sides. A robot whose plate
+        // is flush with its side would then be pushed off a wall it starts against.
+        MeshFiles.Mesh plate = MeshFiles.box(0.2, 0.2, 0.005), rib = MeshFiles.box(0.24, 0.02, 0.02);
+        float[] ribAt = Geom3.apply(Geom3.transform(Geom3.axisAngle(new double[]{0, 0, 1}, Math.PI / 4), new double[]{0, 0, 0.0125}), rib.positions());
+        float[] pos = new float[plate.positions().length + ribAt.length];
+        System.arraycopy(plate.positions(), 0, pos, 0, plate.positions().length);
+        System.arraycopy(ribAt, 0, pos, plate.positions().length, ribAt.length);
+        int[] ix = new int[plate.indices().length + rib.indices().length];
+        System.arraycopy(plate.indices(), 0, ix, 0, plate.indices().length);
+        for (int i = 0; i < rib.indices().length; i++) ix[plate.indices().length + i] = rib.indices()[i] + plate.positions().length / 3;
+        MeshPart part = new MeshPart("ribbed plate", 0x808080, pos, ix);
+        double[] b = part.bounds();
+        for (MeshMath.Box box : MeshMath.fitBoxes(part, 0.006)) {
+            double[] r = box.rotation(), s = box.size(), c = box.center();
+            for (int sx = -1; sx <= 1; sx += 2) for (int sy = -1; sy <= 1; sy += 2) for (int sz = -1; sz <= 1; sz += 2) {
+                for (int k = 0; k < 3; k++) {
+                    double corner = c[k] + r[k * 3] * sx * s[0] / 2 + r[k * 3 + 1] * sy * s[1] / 2 + r[k * 3 + 2] * sz * s[2] / 2;
+                    assertTrue(corner > b[k] - 0.002 && corner < b[k + 3] + 0.002,
+                            "a box corner reaches " + corner + " along axis " + k + ", the plate spans " + b[k] + ".." + b[k + 3]);
+                }
+            }
+        }
+    }
+
+    @Test
+    void aFramePartsBoxesHugItsBarAndLeg() {
+        // A part shaped like a Γ, as a team's arm frame is: a 200 mm bar across the top, modeled in
+        // many pieces (holes, fillets: most of its triangles), and a narrow 190 mm leg leaning
+        // forward down one side. It is about as wide as tall, so its principal axes come out
+        // diagonal, and cutting only across the longest of them at the middle triangle (inside the
+        // bar) never parts bar and leg: one box around it was 11 times the part, and its empty
+        // corner hit what the real part passes (a FLOWER's ring under the lowered arm).
+        List<float[]> pos = new ArrayList<>();
+        List<int[]> idx = new ArrayList<>();
+        for (int k = 0; k < 10; k++) {
+            MeshFiles.Mesh piece = MeshFiles.box(0.02, 0.06, 0.02);
+            pos.add(Geom3.apply(Geom3.transform(Geom3.IDENTITY, new double[]{-0.09 + 0.02 * k, 0, 0.19}), piece.positions()));
+            idx.add(piece.indices());
+        }
+        MeshFiles.Mesh leg = MeshFiles.box(0.024, 0.024, 0.19);
+        pos.add(Geom3.apply(Geom3.transform(Geom3.axisAngle(new double[]{1, 0, 0}, Math.toRadians(20)),
+                new double[]{-0.088, 0.02, 0.09}), leg.positions()));
+        idx.add(leg.indices());
+        int nv = 0, ni = 0;
+        for (float[] p : pos) nv += p.length;
+        for (int[] i : idx) ni += i.length;
+        float[] all = new float[nv];
+        int[] ix = new int[ni];
+        int vo = 0, io = 0;
+        for (int k = 0; k < pos.size(); k++) {
+            System.arraycopy(pos.get(k), 0, all, vo, pos.get(k).length);
+            for (int j : idx.get(k)) ix[io++] = j + vo / 3;
+            vo += pos.get(k).length;
+        }
+        double solid = 0.2 * 0.06 * 0.02 + 0.024 * 0.024 * 0.19;
+        double boxes = 0;
+        for (MeshMath.Box b : MeshMath.fitBoxes(new MeshPart("frame", 0x808080, all, ix), 0.006)) boxes += b.volume();
+        assertTrue(boxes < 3 * solid, String.format("boxes %.0f cm3 for a part of %.0f cm3", boxes * 1e6, solid * 1e6));
+    }
+
     private static MeshPart part(String path, double x, double y, double z, double sx, double sy, double sz) {
         MeshFiles.Mesh b = MeshFiles.box(sx, sy, sz);
         return new MeshPart(path, 0x808080, Geom3.apply(Geom3.transform(Geom3.IDENTITY, new double[]{x, y, z}), b.positions()), b.indices());

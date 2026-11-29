@@ -531,6 +531,7 @@ Main fields (meters and degrees; robot frame +x forward, +y left, +z up):
 | `devices` | `motor` (with a `load`: `roller`, `flywheel`, `arm` with gravity and hard stops, `slide`), `servo`, `crservo`, `pinpoint` (pod offsets, pod type), `otos`, `distance`, `color`, `touch`, `digital_touch`, `analog` (`volts`, or `encoder_of` a servo or motor, read as 0–3.3 V per turn), `led`, `blinkin`, `webcam` (`model`: `Logitech C920` (default), `C270`, `C310`, `Microsoft LifeCam HD-3000`, `goBILDA USB Camera`, `Arducam`; `fps`; `latency_ms`; plus `roll_deg` for a camera mounted turned); each with a mounting position (`x_m`, `y_m`, `z_m` from the floor under the robot's center, `yaw_deg`, `pitch_deg`) and an optional `role` (`intake`, `feeder`, `launcher`, `hood`) for the game pieces and the 3D model; an intake can set `intake_direction` (`"forward"`, the default, or `"reverse"`) |
 | `io` | simulated bus latency (default 1 ms per hub command, 2.5 ms per I2C read) |
 | `start` | optional starting pose instead of the season's spot, per season: `{"biobuzz": [x, y, heading]}`; a plain `[x, y, heading]` is a BIOBUZZ spot |
+| `held_m` | optional: where the balls the robot holds are drawn, in the order it took them in (the first is launched first): `[[forward, left, height], ...]` in meters from the floor under the robot's center, the height being the surface a ball rests on (its floor plate, say). Without it, held balls are drawn in a row rising backward from the front of the chassis's top. It only moves the drawing: picking up, holding and launching are the same |
 | `cad` | optional: the robot's CAD model, see below |
 
 Every name your code can look up is one device's: two devices, a device and a drive motor, or an
@@ -704,7 +705,12 @@ such as `package://robot/meshes/arm.stl` are looked up next to the URDF and in i
 
 - **The chassis** is everything that doesn't move. Its mass, center of mass and inertia come from
   the CAD. It collides through boxes fitted to each part: a bent or curved part gets several, and
-  screws and nuts get none.
+  screws and nuts get none. A part is cut in two where that makes its boxes clearly smaller,
+  trying cuts across each of its three directions, up to 16 boxes, so a frame shaped like an L or
+  a Γ gets a box per bar instead of one box that also fills its empty corner. Each box is the
+  smallest one that holds its piece, so a squarish plate flush with the robot's side gets a box
+  flush with it too, not a diagonal one poking out of the robot (which would push it off a wall it
+  starts against). Moving parts (links) are fitted the same way.
 - **Links on revolute and prismatic joints** are rigid bodies. Gravity pulls on them, they stop at
   their limits, and they hit balls, other robots and the field. A motor drives its joint through
   its torque curve and gearbox, and its encoder counts what the joint does. A servo pulls toward
@@ -774,8 +780,9 @@ the robot file's numbers and the 3D view says why.
   takes them out of the bottom one by one, and once the bottom one is gone the others drop and
   roll out of the opening; a full robot's roller can knock the bottom one out. A NECTAR dropped in
   the top rests on the middle ring and locks POLLEN put in above it; a POLLEN put into an empty
-  FLOWER falls through. The FLOWER's frame stops the robot's body, so only the low roller reaches
-  in. POLLEN and NECTAR are drawn as the perforated balls they are. Balls waiting in the ALLIANCE
+  FLOWER falls through. The FLOWER's frame stops the robot's chassis; the low intake roller and
+  the robot's moving parts (an arm built to push POLLEN out) reach in, up to the FLOWER's rings and
+  tube. POLLEN and NECTAR are drawn as the perforated balls they are. Balls waiting in the ALLIANCE
   AREAS stay put until the human player brings them in.
 - **Human player NECTAR**: press **N** (red) or **M** (blue), or the *+ Red NECTAR* / *+ Blue
   NECTAR* buttons, to put one NECTAR from that ALLIANCE AREA into its LOADING ZONE, at rest at
@@ -784,6 +791,12 @@ the robot file's numbers and the 3D view says why.
 - **OpMode lifecycle**: iterative and linear OpModes, `waitForStart`, `opModeInInit`,
   `isStopRequested`, thread interruption on STOP, `requestOpModeStop`, `terminateOpModeNow`,
   `OpMode.blackboard`. When an OpMode ends, motors stop and servos go limp.
+- **Saved settings**: `hardwareMap.appContext.getSharedPreferences(name, Context.MODE_PRIVATE)`,
+  which OpModes use to keep a setting from one run to the next (a taught position, a tuned speed),
+  as on the robot. Each robot keeps its own, as each real robot does on its Control Hub: robot 1 in
+  `robot-data/robot1/shared_prefs/<name>.xml` (in the simulator's folder, never in your project),
+  robot 2 in `robot-data/robot2/`, and so on. They last until you delete that folder. The files
+  are in Android's format, so one copied off a Control Hub works here too.
 - **Loop timing**: hardware calls take about as long as on a real Control Hub, so control-loop
   tuning carries over.
 
@@ -815,7 +828,9 @@ The suite includes:
   in a downward-facing CELL rolls out, and a ball thrown at a CELL's side bounces off. The
   FLOWERS: the stacks stay put, the intake empties a FLOWER from the bottom, a full robot's roller
   knocks the bottom POLLEN out, the others roll out once it is gone, a NECTAR stops on the middle
-  ring and locks POLLEN in, and the robot's body stops at the FLOWER's frame.
+  ring and locks POLLEN in, and the robot's chassis stops at the FLOWER's frame while a moving part
+  passes it. Held balls are
+  drawn on the robot file's `held_m` spots, and a spot without 3 numbers is an error.
 - `HiveTipTest`: the HIVE calibration table from the Event Field Setup Guide (section 12.3), with
   balls gently placed or tossed in (a row that tips must swing the HIVE all the way over, one that
   holds must leave it on its stop), and a tip dumping the CELL and turning the other CELL up.
@@ -845,7 +860,10 @@ The suite includes:
   doesn't depend on where it is; a URDF wheel whose mesh is missing says so. Odometry pods aren't
   taken for drive wheels, and extra wheels are never merged into one; a URDF limit given on one
   side only stops at 0 on the other; after a Reset the hood moves from its start; a STEP robot
-  whose wheels aren't found weighs what its robot file says. `CadMeshTest`: a webcam's own
+  whose wheels aren't found weighs what its robot file says. A squarish plate with a rib across
+  its diagonal gets collision boxes that stay within the plate, and a Γ-shaped frame (a bar of
+  many pieces, a leaning leg) gets boxes within 3 times its own volume, not one box around it
+  all. `CadMeshTest`: a webcam's own
   robot's panels near its lens are left out, and simplifying a mesh keeps every distinct triangle.
   `WebcamSceneTest`: a webcam mounted low inside the frame sees past it, and a tag is its size
   whatever length its directions are given in.
@@ -864,6 +882,9 @@ The suite includes:
   leaves the other alone, and never happens under a running OpMode; alliance partners start side
   by side and an alliance takes at most two robots; *INIT all* / *START all* / *STOP all* run both
   robots' Autonomous together.
+- `SharedPreferencesTest`: TeamCode that saves through `hardwareMap.appContext` reads it back on
+  its next run; every value type is saved in Android's file format, and a file Android wrote is
+  read back; `clear()` and removals work as on Android; each robot keeps its own.
 - `VisionLinkageTest`: every class, method and field that FIRST's Vision, RobotCore and Hardware
   classes refer to exists in the simulator as they use it (a field of the type they read, static
   where they use it statically, not private), so a stand-in can't surface as a

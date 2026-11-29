@@ -717,7 +717,10 @@ public final class GameElements {
                 RobotConfig.Chassis c = r.rig.config.chassis;
                 double top = c.groundClearanceM + c.frameHeightM;
                 int i = r.held.indexOf(b);
-                DVector3 p = r.rig.body.pointToWorld(0.12 - i * 0.075, 0, top + b.radius + 0.01 + i * 0.03);
+                List<double[]> spots = r.rig.config.heldM;
+                DVector3 p = spots != null && i < spots.size()
+                        ? r.rig.body.pointToWorld(spots.get(i)[0], spots.get(i)[1], spots.get(i)[2] + b.radius)
+                        : r.rig.body.pointToWorld(0.12 - i * 0.075, 0, top + b.radius + 0.01 + i * 0.03);
                 x = p.get0();
                 y = p.get1();
                 z = p.get2();

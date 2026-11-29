@@ -87,6 +87,73 @@ class GameElementsTest {
     }
 
     @Test
+    void heldBallsSitWhereTheRobotFileSays() throws Exception {
+        RobotConfig cfg = RobotConfig.load(Path.of("robots/mecanum.json"));
+        cfg.heldM = List.of(new double[]{0.015, 0.02, 0.064}, new double[]{0.005, 0.095, 0.064}, new double[]{0.09, 0.015, 0.064});
+        FieldModel field = FieldModel.loadBiobuzz();
+        RobotRig rig = new RobotRig(cfg, new PhysicsWorld(field));
+        GameElements elements = new GameElements(field, rig);
+        rig.place(0.5, -1.0, Math.toRadians(30));
+        double[] pos = elements.positions();
+        List<Ball> held = elements.balls().stream().filter(b -> b.state() == State.HELD).collect(Collectors.toList());
+        assertEquals(4, held.size(), "4 pre-loads");
+        // Held in order: the first three on the robot file's spots (resting on them), the 4th, past
+        // the list, where robots without spots draw it.
+        double[][] want = {{0.015, 0.02, 0.064}, {0.005, 0.095, 0.064}, {0.09, 0.015, 0.064}};
+        for (int i = 0; i < held.size(); i++) {
+            Ball b = held.get(i);
+            double[] local = rig.body.toRobotFrame(new org.ode4j.math.DVector3(pos[b.id * 3], pos[b.id * 3 + 1], pos[b.id * 3 + 2]));
+            if (i < 3) {
+                assertEquals(want[i][0], local[0], 0.002, "ball " + i + " forward");
+                assertEquals(want[i][1], local[1], 0.002, "ball " + i + " left");
+                assertEquals(want[i][2] + b.radius, local[2], 0.002, "ball " + i + " rests on its spot");
+            } else {
+                assertEquals(0.12 - i * 0.075, local[0], 0.002, "past the spots: the default row");
+            }
+        }
+    }
+
+    @Test
+    void aFlowersRobotStopStopsAChassisButNotAnArm() throws Exception {
+        // Two small boxes dropped into the corner of the red FLOWER's robot stop (inside its square,
+        // outside the tube): a robot's chassis is held up by it, a robot's moving part (an arm that
+        // pushes POLLEN out) passes it and falls to the tiles.
+        FieldModel field = FieldModel.loadBiobuzz();
+        PhysicsWorld w = new PhysicsWorld(field);
+        double fx = -1.7388, fy = -0.6096;   // flower_red's axis; its stop is square to the field
+        org.ode4j.ode.DBody chassis = dropBox(w, fx + 0.05, fy + 0.05, "chassis");
+        w.addChassis(chassis);
+        org.ode4j.ode.DBody arm = dropBox(w, fx + 0.05, fy - 0.05, "link");
+        for (int i = 0; i < 1500; i++) w.step(DT);
+        assertTrue(chassis.getPosition().get2() > 0.3, "the chassis rests on the robot stop, z " + chassis.getPosition().get2());
+        assertTrue(arm.getPosition().get2() < 0.05, "the arm fell past it to the tiles, z " + arm.getPosition().get2());
+    }
+
+    private static org.ode4j.ode.DBody dropBox(PhysicsWorld w, double x, double y, String kind) {
+        org.ode4j.ode.DBody b = org.ode4j.ode.OdeHelper.createBody(w.world);
+        org.ode4j.ode.DMass m = org.ode4j.ode.OdeHelper.createMass();
+        m.setBoxTotal(0.2, 0.02, 0.02, 0.02);
+        b.setMass(m);
+        b.setPosition(x, y, 0.65);
+        org.ode4j.ode.DGeom g = org.ode4j.ode.OdeHelper.createBox(w.space, 0.02, 0.02, 0.02);
+        g.setBody(b);
+        PhysicsWorld.Material mat = new PhysicsWorld.Material(kind);
+        mat.owner = new Object();
+        w.register(g, mat, PhysicsWorld.CAT_CHASSIS, PhysicsWorld.CAT_GROUND | PhysicsWorld.CAT_STATIC | PhysicsWorld.CAT_ROBOT_STOP);
+        return b;
+    }
+
+    @Test
+    void aHeldSpotNeedsThreeNumbers(@org.junit.jupiter.api.io.TempDir Path dir) throws Exception {
+        String json = java.nio.file.Files.readString(Path.of("robots/mecanum.json"))
+                .replaceFirst("\\{", "{\n  \"held_m\": [[0.1, 0.0]],");
+        Path file = dir.resolve("robot.json");
+        java.nio.file.Files.writeString(file, json);
+        Exception e = org.junit.jupiter.api.Assertions.assertThrows(Exception.class, () -> RobotConfig.load(file));
+        assertTrue(String.valueOf(e.getMessage()).contains("held_m"), String.valueOf(e.getMessage()));
+    }
+
+    @Test
     void freeBallsRestOnTheTilesInsideTheField() throws Exception {
         Setup s = setup("mecanum.json");
         s.run(2.0);
