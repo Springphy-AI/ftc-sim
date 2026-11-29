@@ -122,8 +122,9 @@ public final class Biobuzz implements SeasonCode {
      * </ul>
      * A FLOWER's rings are thin, and a chassis taller than the Retrieval Opening could slide under
      * them. On the field the FLOWER's frame stops the robot; an invisible square post around each
-     * one (a robot stop) does that here. It stops only the chassis: balls and the intake roller, low
-     * enough to reach into the Retrieval Opening, pass it.
+     * one (a robot stop) does that here. It stops only the chassis: balls, the intake roller (low
+     * enough to reach into the Retrieval Opening) and a robot's moving parts (an arm that pushes
+     * POLLEN out) pass it, and meet the FLOWER's rings and tube.
      */
     private static void addFlower(FieldModel field, Flower f, JsonObject json, double petals) {
         String n = f.name();

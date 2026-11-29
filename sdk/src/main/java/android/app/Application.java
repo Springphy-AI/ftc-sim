@@ -18,11 +18,22 @@ import android.content.res.Resources;
  * Stand-in for the Robot Controller app's {@link Application}. FIRST's SDK code asks it for the
  * package name, resources (the Vision module looks up its camera preview's view id this way) and
  * strings. Strings come from RobotCore's own string resources (copied unmodified from FIRST's
- * package at build time), looked up by the ids in {@code com.qualcomm.robotcore.R}.
+ * package at build time), looked up by the ids in {@code com.qualcomm.robotcore.R}. As a
+ * {@link Context} it keeps {@code SharedPreferences}: in {@code robot-data/}, or, for each
+ * simulated robot's own app, in that robot's folder ({@code robot-data/robot1}...).
  */
 public class Application extends Context {
     private final Resources resources = new Resources();
     private Map<Integer, String> strings;
+
+    /** The app, keeping its SharedPreferences in {@code robot-data/}. */
+    public Application() {
+    }
+
+    /** A robot's own app, keeping its SharedPreferences in {@code dataDir}. */
+    public Application(java.io.File dataDir) {
+        super(dataDir);
+    }
 
     @Override
     public String getPackageName() {

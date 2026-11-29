@@ -50,8 +50,12 @@ public class HardwareMap implements Iterable<HardwareDevice> {
     public DeviceMapping<VoltageSensor> voltageSensor = new DeviceMapping<VoltageSensor>(VoltageSensor.class);
 
     public final List<DeviceMapping<? extends HardwareDevice>> allDeviceMappings;
-    /** The Robot Controller app (for its package name and resources). */
-    public final Context appContext = AppUtil.getDefContext();
+    /**
+     * The Robot Controller app (for its package name and resources), where OpModes also keep
+     * settings with {@code appContext.getSharedPreferences(...)}. The simulator gives each robot
+     * its own ({@code robot-data/robot1}, ...), as each real robot has its own Control Hub.
+     */
+    public final Context appContext;
 
     protected final Map<String, List<HardwareDevice>> allDevicesMap = new HashMap<String, List<HardwareDevice>>();
     protected final List<HardwareDevice> allDevicesList = new ArrayList<HardwareDevice>();
@@ -60,6 +64,11 @@ public class HardwareMap implements Iterable<HardwareDevice> {
     protected final Object lock = new Object();
 
     public HardwareMap() {
+        this(AppUtil.getDefContext());
+    }
+
+    public HardwareMap(Context appContext) {
+        this.appContext = appContext;
         List<DeviceMapping<? extends HardwareDevice>> all = new ArrayList<DeviceMapping<? extends HardwareDevice>>();
         all.add(dcMotorController);
         all.add(dcMotor);

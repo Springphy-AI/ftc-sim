@@ -35,7 +35,7 @@ public final class PhysicsWorld {
     public static final long CAT_GROUND = 1, CAT_STATIC = 2, CAT_CHASSIS = 4, CAT_WHEEL = 8, CAT_BALL = 16;
     /** A robot's intake roller: solid to game pieces only. */
     public static final long CAT_ROLLER = 32;
-    /** The field's {@link FieldModel#robotStops}: they stop only robots' bodies. */
+    /** The field's {@link FieldModel#robotStops}: they stop only robots' chassis, not their moving parts. */
     public static final long CAT_ROBOT_STOP = 64;
 
     /** How a geom behaves in contacts. */
@@ -271,6 +271,9 @@ public final class PhysicsWorld {
         // A ball the robot just launched or spat out leaves through the robot's own hood and ramps.
         if (m1.passThrough != null && m1.passThrough == m2.owner && steps < m1.passThroughUntil) return;
         if (m2.passThrough != null && m2.passThrough == m1.owner && steps < m2.passThroughUntil) return;
+        // A robot stop (a FLOWER's frame) stops a robot's chassis only. Its moving parts (an arm,
+        // a slide, a claw) reach past it, to the field element's real shape behind it.
+        if (robotStopMissing(g1, b2) || robotStopMissing(g2, b1)) return;
         int n = OdeHelper.collide(g1, g2, MAX_CONTACTS, contacts.getGeomBuffer());
         if (n == 0) return;
         List<ChassisContact> on1 = "chassis".equals(m1.kind) ? chassisContacts.get(b1) : null;
@@ -287,6 +290,11 @@ public final class PhysicsWorld {
                 if (on2 != null) on2.add(cc);
             }
         }
+    }
+
+    /** Whether {@code stop} is a robot stop and {@code other} is not a robot's chassis body. */
+    private boolean robotStopMissing(DGeom stop, DBody other) {
+        return (stop.getCategoryBits() & CAT_ROBOT_STOP) != 0 && !chassisContacts.containsKey(other);
     }
 
     private static boolean joinedByRealJoint(DBody a, DBody b) {
