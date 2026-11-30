@@ -501,7 +501,7 @@ def loop_timing_static():
 def vision():
     f = Fig("vision-pipeline", 508, "Only the image is simulated: FIRST’s code finds the tags and solves their pose",
             "One webcam frame, from the physics state to the detections a team’s OpMode reads")
-    lanes = [("lane-sim", 68, 128, "Simulator", "tint"), ("lane-first", 212, 164, "FIRST’s code, unmodified", "accent"),
+    lanes = [("lane-sim", 68, 128, "Simulator", "tint"), ("lane-first", 212, 164, "FIRST’s code", "accent"),
              ("lane-team", 392, 92, "Team code", "tint")]
     for anchor, y, h, name, role in lanes:
         with f.group(anchor):
@@ -510,7 +510,7 @@ def vision():
             else:
                 f.rect(24, y, 712, h, rx=10, stroke="grid", fill="tint", sw=1)
     f.text("lane-sim-name", 40, 90, "Simulator", size=11.5, weight=600, fill="quiet")
-    f.text("lane-first-name", 40, 234, "FIRST’s code, unmodified", size=11.5, weight=600, fill="quiet")
+    f.text("lane-first-name", 40, 234, "FIRST’s code", size=11.5, weight=600, fill="quiet")
     f.text("lane-team-name", 40, 414, "Team code", size=11.5, weight=600, fill="quiet")
     bw, bh = 196, 72
     xs = [40, 268, 524]
@@ -538,8 +538,8 @@ def vision():
     f.text("calibration-2", xs[0] + bw / 2, mid + 56, "by USB vendor and product ID", anchor="middle", size=11.5, fill="quiet", maxw=184)
     b("detector", xs[1], mid)
     f.text("detector-name", xs[1] + bw / 2, mid + 24, "AprilTag C detector", anchor="middle", weight=600)
-    f.text("detector-1", xs[1] + bw / 2, mid + 40, "OpenFTC plugin 2.1.0, built", anchor="middle", size=11.5, fill="quiet", maxw=184)
-    f.text("detector-2", xs[1] + bw / 2, mid + 56, "for Windows, Linux and macOS", anchor="middle", size=11.5, fill="quiet", maxw=184)
+    f.text("detector-1", xs[1] + bw / 2, mid + 40, "OpenFTC 2.1.0, built for PCs", anchor="middle", size=11.5, fill="quiet", maxw=184)
+    f.text("detector-2", xs[1] + bw / 2, mid + 56, "with a thread-pool race fix", anchor="middle", size=11.5, fill="quiet", maxw=184)
     with f.group("processor"):
         f.box(xs[2], mid, bw, bh, main=True)
     f.text("processor-name", xs[2] + bw / 2, mid + 24, "AprilTagProcessor", anchor="middle", weight=600)
