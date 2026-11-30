@@ -815,7 +815,9 @@ the robot file's numbers and the 3D view says why.
   the top rests on the middle ring and locks POLLEN put in above it; a POLLEN put into an empty
   FLOWER falls through. The FLOWER's frame stops the robot's chassis; the low intake roller and
   the robot's moving parts (an arm built to push POLLEN out) reach in, up to the FLOWER's rings and
-  tube. POLLEN and NECTAR are drawn as the perforated balls they are. Balls waiting in the ALLIANCE
+  tube. POLLEN that came to rest on something that then moves away (an arm swinging back out of
+  the Retrieval Opening) fall, as on the field: a ball off the tiles is never left asleep in the
+  air. POLLEN and NECTAR are drawn as the perforated balls they are. Balls waiting in the ALLIANCE
   AREAS stay put until the human player brings them in.
 - **Human player NECTAR**: press **N** (red) or **M** (blue), or the *+ Red NECTAR* / *+ Blue
   NECTAR* buttons, to put one NECTAR from that ALLIANCE AREA into its LOADING ZONE, at rest at
@@ -862,7 +864,8 @@ The suite includes:
   FLOWERS: the stacks stay put, the intake empties a FLOWER from the bottom, a full robot's roller
   knocks the bottom POLLEN out, the others roll out once it is gone, a NECTAR stops on the middle
   ring and locks POLLEN in, and the robot's chassis stops at the FLOWER's frame while a moving part
-  passes it. Held balls are
+  passes it; POLLEN asleep in a FLOWER fall and roll out when what held them up moves away without
+  waking them. Held balls are
   drawn on the robot file's `held_m` spots, and a spot without 3 numbers is an error.
 - `HiveTipTest`: the HIVE calibration table from the Event Field Setup Guide (section 12.3), with
   balls gently placed or tossed in (a row that tips must swing the HIVE all the way over, one that

@@ -382,6 +382,31 @@ class GameElementsTest {
     }
 
     @Test
+    void pollenAsleepInAFlowerFallWhenWhatHeldThemUpMovesAway() throws Exception {
+        // The physics engine puts still balls to sleep. Here what held up the FLOWER's top two goes
+        // away without the simulator taking a ball (as when an arm in the Retrieval Opening held
+        // them while they fell asleep, then swung out): they must fall and roll out, not float.
+        Setup s = setup("mecanum.json");
+        BiobuzzGame game = BiobuzzGame.of(s.elements);
+        s.run(2.0);
+        List<Ball> stack = s.elements.balls().stream().filter(b -> "flower_red".equals(game.flowerOf(b)))
+                .sorted((a, b) -> Double.compare(a.position().get2(), b.position().get2())).toList();
+        assertEquals(4, stack.size());
+        java.lang.reflect.Field body = Ball.class.getDeclaredField("body");
+        body.setAccessible(true);
+        for (int k = 0; k < 2; k++) {   // the bottom two gone, nothing woken
+            org.ode4j.ode.DBody b = (org.ode4j.ode.DBody) body.get(stack.get(k));
+            b.enable();
+            b.setPosition(0.4 + 0.1 * k, -1.5, 0.04);
+        }
+        s.run(3.0);
+        for (Ball b : stack.subList(2, 4)) {
+            assertEquals(null, game.flowerOf(b), "fell and rolled out, at " + b.position());
+            assertEquals(b.radius, b.position().get2(), 0.005, "on the tiles");
+        }
+    }
+
+    @Test
     void onceTheBottomPollenIsGoneTheOthersRollOut() throws Exception {
         Setup s = setup("mecanum.json");
         BiobuzzGame game = BiobuzzGame.of(s.elements);

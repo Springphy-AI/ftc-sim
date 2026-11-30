@@ -429,6 +429,11 @@ public final class GameElements {
 
     /** Runs before each physics step: intake pick-up and eject, feeding the launcher, the season's own work. */
     public void beforeStep(double dt) {
+        sinceWake += dt;
+        if (sinceWake >= WAKE_INTERVAL_S) {
+            sinceWake = 0;
+            wakeBallsOffTheFloor();
+        }
         applyAirAndRolling();
         for (Holder r : robots) {
             r.sinceIntake += dt;
@@ -442,6 +447,24 @@ public final class GameElements {
     /** After robot {@code index} was swapped for another description: the balls inside stay inside. */
     public void replaceRobot(int index, RobotRig rig) {
         robots.get(index).bind(rig);
+    }
+
+    /** How often a sleeping ball off the floor is woken. */
+    private static final double WAKE_INTERVAL_S = 0.25;
+    private double sinceWake;
+
+    /**
+     * Wakes every sleeping free ball that isn't on the tiles. The physics engine puts still balls to
+     * sleep and doesn't wake one when what it rests on moves away by itself, without the simulator
+     * taking a ball (wakeNeighbors covers that): an arm in a FLOWER's Retrieval Opening, say, that
+     * held up the balls above it while they fell asleep, then swung out, left them floating in the
+     * tube. A ball still held up just falls asleep again 0.2 s later.
+     */
+    private void wakeBallsOffTheFloor() {
+        for (Ball b : balls) {
+            if (b.state != State.FREE || b.body.isEnabled()) continue;
+            if (b.body.getPosition().get2() > b.radius + 0.003) b.body.enable();
+        }
     }
 
     /** Air drag on every moving free ball, plus rolling resistance while it is on the tiles. */
