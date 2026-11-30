@@ -11,6 +11,8 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 import com.google.gson.JsonParser;
@@ -237,8 +239,14 @@ class PhysicsLoopTest {
      * The loop pauses for about half a millisecond between passes, so motor commands reach the
      * field and sensors see it every millisecond. On Windows the pause used to last a whole 15.6 ms
      * timer tick, and each pass ran about 16 steps at once.
+     *
+     * <p>Windows only: there the timer is the one {@code TimerResolution} holds at 1 ms, which this
+     * checks, along with anything in the loop that would make the pause longer. Elsewhere the timer
+     * isn't the simulator's: real Macs and Linux machines park precisely, but on some of GitHub's
+     * macOS runners (3 vCPUs, same image as runs that pass) the median pause was 5.5 ms.
      */
     @Test
+    @EnabledOnOs(OS.WINDOWS)
     void thePhysicsLoopPausesAboutAMillisecond(@TempDir Path dir) throws Exception {
         Simulator sim = start(dir);
         try {

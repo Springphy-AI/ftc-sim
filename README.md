@@ -954,8 +954,9 @@ The suite includes:
   takes its own time plus a millisecond; a LinearOpMode's `time` follows its runtime; telemetry
   exists while the OpMode is constructed. A failure on the physics thread is logged once and the
   field carries on; a slow OpMode constructor doesn't stop the field (STOP cancels its INIT, and
-  Reset is refused meanwhile); the device panel is told what has no value; the physics loop
-  pauses about a millisecond between passes (on Windows too).
+  Reset is refused meanwhile); the device panel is told what has no value; on Windows, where the
+  simulator holds the system timer at 1 ms, the physics loop pauses about a millisecond between
+  passes (checked there only: elsewhere the timer isn't the simulator's).
 - `WebServerTest`, `CodeEditorTest`, `DeployTest`, `LauncherTest`, `TeamCodeCompilerTest`,
   `OptionsTest`: the page's server answers only requests addressed to this computer, and its
   WebSocket only the simulator's own page; it passes over a port another program has at
