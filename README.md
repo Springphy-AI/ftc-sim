@@ -132,7 +132,8 @@ Each robot profile in `cad_robots/sim-profiles/` should have:
   `pinpoint.setPosition(new Pose2D(DistanceUnit.INCH, x / 0.0254, y / 0.0254, AngleUnit.DEGREES, heading))`,
   so the code knows where the robot is. For several starting spots, make one profile per spot.
 - **The robot's real numbers**: `chassis.mass_kg`, the drive motor and gear ratio,
-  `mirrored_side`, the odometry pod offsets and the camera's position.
+  `mirrored_side`, the odometry pod offsets (a CAD with its odometry pods gives them) and the
+  camera's position.
 
 The simulator lists the profiles in the robot file's folder in the Driver Station's robot menu,
 and *+ From CAD* saves new robots in that folder too, so with this layout they stay in `cad_robots/`.
@@ -734,6 +735,15 @@ such as `package://robot/meshes/arm.stl` are looked up next to the URDF and in i
   smallest one that holds its piece, so a squarish plate flush with the robot's side gets a box
   flush with it too, not a diagonal one poking out of the robot (which would push it off a wall it
   starts against). Moving parts (links) are fitted the same way.
+- **Odometry wheels** (round wheels on the floor named like *odometry*, *dead*, *tracking* or
+  *encoder*, or much smaller than the drive wheels) are drawn and weighed with the chassis but
+  don't collide. Real pods are sprung, so in the CAD their wheels stick out a little under the
+  drive wheels; rigid, they would hold the robot up off its wheels. They also place the Pinpoint's
+  pods: a `pinpoint` device without `x_pod_offset_mm` and `y_pod_offset_mm` gets the offsets of
+  the wheel that rolls forward (to its left) and the one that rolls sideways (forward of the
+  center), and the log says so. Offsets the robot file gives win. The simulated Pinpoint doesn't
+  need the wheels to touch anything: it turns the robot's motion into what pods at those offsets
+  would measure.
 - **Links on revolute and prismatic joints** are rigid bodies. Gravity pulls on them, they stop at
   their limits, and they hit balls, other robots and the field. A motor drives its joint through
   its torque curve and gearbox, and its encoder counts what the joint does. A servo pulls toward
@@ -881,7 +891,9 @@ The suite includes:
   stage follows the first, held back by its motor's rotor. Two writes of one conversion don't
   collide. Wheels listed in the robot file orient the robot as found ones do; an open part's mass
   doesn't depend on where it is; a URDF wheel whose mesh is missing says so. Odometry pods aren't
-  taken for drive wheels, and extra wheels are never merged into one; a URDF limit given on one
+  taken for drive wheels, and extra wheels are never merged into one; pods whose wheels stick out
+  1 mm under the drive wheels are drawn without colliding, place the Pinpoint's pods (unless the
+  robot file does), and the robot drives on them as far and as straight as without them; a URDF limit given on one
   side only stops at 0 on the other; after a Reset the hood moves from its start; a STEP robot
   whose wheels aren't found weighs what its robot file says. A squarish plate with a rib across
   its diagonal gets collision boxes that stay within the plate, and a Γ-shaped frame (a bar of

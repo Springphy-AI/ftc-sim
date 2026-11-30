@@ -187,10 +187,20 @@ public final class RobotConfig {
         public double rangeDeg = 300;
         public double speedDegPerSec = 400;
         public double rpm = 50;          // crservo
-        // pinpoint
-        public double xPodOffsetMm = -84;
-        public double yPodOffsetMm = -168;
+        // pinpoint: where its pods are, as Pinpoint's setOffsets takes them: the X (forward) pod's
+        // offset to the left and the Y (strafe) pod's offset forward, from the robot's center.
+        // Left out, a CAD robot's are measured from its odometry pods; otherwise -84 and -168.
+        public Double xPodOffsetMm;
+        public Double yPodOffsetMm;
         public String pod = "4bar";
+
+        public double xPodOffset() {
+            return xPodOffsetMm != null ? xPodOffsetMm : -84;
+        }
+
+        public double yPodOffset() {
+            return yPodOffsetMm != null ? yPodOffsetMm : -168;
+        }
         // webcam: model (sets its USB ids, so the SDK finds its lens calibration), frame rate, and
         // the delay from exposure until VisionPortal gets the frame
         public String model;

@@ -449,8 +449,8 @@ public final class RobotRig {
         lastHeading = heading;
         double omega = wPhys[2];
         for (PinpointMount pm : pinpoints) {
-            double xPodLeft = pm.device.xPodOffsetMm / 1000.0;     // X pod's sideways offset (left +)
-            double yPodForward = pm.device.yPodOffsetMm / 1000.0;  // Y pod's forward offset
+            double xPodLeft = pm.device.xPodOffset() / 1000.0;     // X pod's sideways offset (left +)
+            double yPodForward = pm.device.yPodOffset() / 1000.0;  // Y pod's forward offset
             double xPod = (v[0] - omega * xPodLeft) * dt * 1000;
             double yPod = (v[1] + omega * yPodForward) * dt * 1000;
             pm.backend.step(xPod, yPod, dHeading, dt);

@@ -29,6 +29,13 @@ final class AutoDetect {
             "(?i).*(fly|compliant|intake|shoot|launch|feed|index|transfer|kick|turret|gecko|star|odo|dead|tracking|encoder).*");
     /** A wheel this much smaller than the others is an odometry wheel, not a drive wheel. */
     private static final double SMALL_WHEEL = 0.6;
+    /** Names of odometry (dead) wheels. */
+    private static final Pattern ODOMETRY = Pattern.compile("(?i).*(odo|dead|tracking|encoder).*");
+    /** Wheels of mechanisms, which are neither drive nor odometry wheels. */
+    private static final Pattern MECHANISM_WHEEL = Pattern.compile(
+            "(?i).*(fly|compliant|intake|shoot|launch|feed|index|transfer|kick|turret|gecko|star).*");
+    /** How far above the drive wheels' bottom an odometry wheel's bottom may be: it rides on the floor. */
+    private static final double ODOMETRY_FLOOR_GAP_M = 0.005;
     private static final Pattern SHAFT = Pattern.compile("(?i).*(shaft|axle|pivot|hinge|spline|axis).*");
     /** Round parts that turn with the roller or flywheel they belong to. */
     private static final Pattern TURNS_WITH = Pattern.compile("(?i).*(shaft|axle|hub|spacer|collar|bushing|bearing|pulley|sprocket|gear).*");
@@ -150,6 +157,41 @@ final class AutoDetect {
         double median = n % 2 == 1 ? sorted[n / 2] : (sorted[n / 2 - 1] + sorted[n / 2]) / 2;
         List<Wheel> out = new ArrayList<>();
         for (int i = 0; i < d.length; i++) if (d[i] >= SMALL_WHEEL * median) out.add(wheels.get(i));
+        return out;
+    }
+
+    /**
+     * The odometry (dead) wheels among {@code candidates} (robot axes, z up): round wheels on the
+     * floor (their bottom within {@link #ODOMETRY_FLOOR_GAP_M} of the drive wheels' bottom, or
+     * below it: a pod is sprung, so its wheel sticks out a little until the robot sits on it)
+     * whose axle is level, and which are named like odometry wheels or are much smaller than the
+     * drive wheels. A wheel is the parts of the innermost assembly named like a wheel (an
+     * "Odometry Pod (48mm Wheel)" holds its "Omni Wheel": the omni wheel is the wheel, not the
+     * pod), or a part so named itself.
+     */
+    static List<Wheel> odometryWheels(List<MeshPart> parts, Collection<Integer> candidates, double driveBottom, double driveDiameter) {
+        Map<String, List<Integer>> byWheel = new LinkedHashMap<>();
+        for (int i : candidates) {
+            String[] seg = parts.get(i).path().split("/");
+            int inner = -1;
+            boolean mechanism = false;
+            for (int k = 1; k < seg.length; k++) {   // [0] is the top assembly, the robot itself
+                if (WHEEL_NAME.matcher(seg[k]).matches()) inner = k;
+                mechanism |= MECHANISM_WHEEL.matcher(seg[k]).matches();
+            }
+            if (inner < 0 || mechanism) continue;
+            byWheel.computeIfAbsent(String.join("/", Arrays.copyOf(seg, inner + 1)), k -> new ArrayList<>()).add(i);
+        }
+        List<Wheel> out = new ArrayList<>();
+        for (Map.Entry<String, List<Integer>> e : byWheel.entrySet()) {
+            double[] b = MeshPart.emptyBounds();
+            for (int i : e.getValue()) parts.get(i).addBounds(b);
+            Wheel w = new Wheel(e.getValue(), b);
+            if (!w.disk() || w.thinnest() == 2 || b[2] > driveBottom + ODOMETRY_FLOOR_GAP_M) continue;
+            boolean named = false;
+            for (String n : names(e.getKey())) named |= ODOMETRY.matcher(n).matches();
+            if (named || w.diameter() < SMALL_WHEEL * driveDiameter) out.add(w);
+        }
         return out;
     }
 

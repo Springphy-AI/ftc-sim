@@ -32,6 +32,8 @@ public final class ModelBuilder {
     private final RobotConfig.Cad cad;
     private final List<String> notes = new ArrayList<>();
     private final List<RobotModel.Group> groups = new ArrayList<>();
+    /** Odometry wheels found in a STEP model (robot axes; shifted with the parts). */
+    private final List<RobotModel.OdometryWheel> odometry = new ArrayList<>();
 
     private ModelBuilder(RobotConfig cfg) {
         this.cfg = cfg;
@@ -215,6 +217,31 @@ public final class ModelBuilder {
         }
         free.removeIf(owner::containsKey);
 
+        // odometry wheels: on the floor like the drive wheels, but sprung, so they are drawn and
+        // weighed with the chassis without colliding, and they tell where the Pinpoint's pods are
+        List<Integer> odometryParts = new ArrayList<>();
+        double driveBottom = Double.MAX_VALUE;
+        List<Double> driveDiameters = new ArrayList<>();
+        for (List<Integer> wp : wheelParts.values()) {
+            if (wp == null || wp.isEmpty()) continue;
+            double[] b = MeshPart.emptyBounds();
+            for (int i : wp) parts.get(i).addBounds(b);
+            driveBottom = Math.min(driveBottom, b[2]);
+            driveDiameters.add(Math.max(b[3] - b[0], Math.max(b[4] - b[1], b[5] - b[2])));
+        }
+        if (!driveDiameters.isEmpty()) {
+            java.util.Collections.sort(driveDiameters);
+            double driveDiameter = driveDiameters.get(driveDiameters.size() / 2);
+            for (AutoDetect.Wheel w : AutoDetect.odometryWheels(parts, free, driveBottom, driveDiameter)) {
+                odometryParts.addAll(w.parts());
+                double[] rolls = w.thinnest() == 0 ? new double[]{0, 1, 0} : new double[]{1, 0, 0};
+                odometry.add(new RobotModel.OdometryWheel(w.center(), rolls));
+            }
+            free.removeAll(odometryParts);
+            if (!odometry.isEmpty()) notes.add(odometry.size() + " odometry wheel" + (odometry.size() == 1 ? "" : "s")
+                    + " found: drawn, but not holding the robot up (real ones are sprung)");
+        }
+
         // rollers and flywheels the robot file doesn't list: found by their motor's name
         java.util.Set<String> driving = new java.util.HashSet<>();
         for (RobotConfig.CadLink l : cad.links) if (l.device != null) driving.add(l.device);
@@ -241,6 +268,7 @@ public final class ModelBuilder {
         }
 
         for (int i = 0; i < parts.size(); i++) owner.getOrDefault(i, base).parts.add(parts.get(i));
+        for (int i : odometryParts) base.noCollision.add(parts.get(i));
 
         // joint axes (still in rotated CAD coordinates; the origin shift comes later)
         for (Map.Entry<RobotModel.Group, RobotConfig.CadLink> e : linkCfg.entrySet()) {
@@ -269,7 +297,7 @@ public final class ModelBuilder {
         for (RobotModel.Group g : groups) {
             if (g.kind == RobotModel.Kind.WHEEL) continue;
             RobotModel.Group target = g.kind == RobotModel.Kind.SPINNER ? groups.get(g.parentIndex) : g;
-            for (MeshPart p : g.parts) addBoxes(target, p);
+            for (MeshPart p : g.parts) if (g.collides(p)) addBoxes(target, p);
         }
         return finish(fileName, parts.size());
     }
@@ -795,13 +823,20 @@ public final class ModelBuilder {
     private void shift(double[] d) {
         double[] t = Geom3.transform(Geom3.IDENTITY, d);
         for (RobotModel.Group g : groups) {
-            List<MeshPart> moved = new ArrayList<>();
-            for (MeshPart p : g.parts) moved.add(p.transformed(t));
+            List<MeshPart> moved = new ArrayList<>(), movedNoCollision = new ArrayList<>();
+            for (MeshPart p : g.parts) {
+                MeshPart q = p.transformed(t);
+                moved.add(q);
+                if (!g.collides(p)) movedNoCollision.add(q);
+            }
             g.parts.clear();
             g.parts.addAll(moved);
+            g.noCollision.clear();
+            g.noCollision.addAll(movedNoCollision);
             g.anchor = Geom3.add(g.anchor, d);
             g.com = Geom3.add(g.com, d);
         }
+        odometry.replaceAll(o -> new RobotModel.OdometryWheel(Geom3.add(o.center(), d), o.rolls()));
     }
 
     private void addBoxes(RobotModel.Group g, MeshPart p) {
@@ -833,7 +868,7 @@ public final class ModelBuilder {
             }
             if (g.kind == RobotModel.Kind.SPINNER && g.device == null) notes.add(g.name + " has no device; it doesn't turn");
         }
-        double[] base = groups.get(0).bounds();
+        double[] base = groups.get(0).solidBounds();
         if (!MeshPart.isEmpty(base) && base[2] < 0.004) {
             notes.add(String.format(Locale.ROOT, "some chassis parts reach %.0f mm from the floor and may drag", base[2] * 1000));
         }
@@ -842,7 +877,36 @@ public final class ModelBuilder {
         long wheels = groups.stream().filter(g -> g.kind == RobotModel.Kind.WHEEL).count();
         String summary = String.format(Locale.ROOT, "%s: %d parts, %d moving link%s, %d wheel%s, %.1f kg", fileName, partCount, links,
                 links == 1 ? "" : "s", wheels, wheels == 1 ? "" : "s", total);
-        return new RobotModel(List.copyOf(groups), total, List.copyOf(notes), summary);
+        double[] pods = podOffsetsMm(odometry);
+        for (RobotConfig.Device d : cfg.devices) {
+            if (!"pinpoint".equals(d.type) || pods == null) continue;
+            if (d.xPodOffsetMm == null && !Double.isNaN(pods[0]) || d.yPodOffsetMm == null && !Double.isNaN(pods[1])) {
+                notes.add(String.format(Locale.ROOT, "%s: pod offsets from the CAD's odometry wheels: X pod %s, Y pod %s (set x_pod_offset_mm, y_pod_offset_mm to override)",
+                        d.name, d.xPodOffsetMm == null && !Double.isNaN(pods[0]) ? String.format(Locale.ROOT, "%.0f mm", pods[0]) : "as given",
+                        d.yPodOffsetMm == null && !Double.isNaN(pods[1]) ? String.format(Locale.ROOT, "%.0f mm", pods[1]) : "as given"));
+            }
+        }
+        return new RobotModel(List.copyOf(groups), total, List.copyOf(notes), summary, List.copyOf(odometry));
+    }
+
+    /**
+     * The Pinpoint's pod offsets (mm) the odometry wheels give, as setOffsets takes them: the X
+     * (forward-measuring) wheel's offset to the left, and the Y (sideways) wheel's offset forward.
+     * NaN for a kind of wheel not found; null without odometry wheels. With more than one of a
+     * kind, the one nearest the robot's center.
+     */
+    static double[] podOffsetsMm(List<RobotModel.OdometryWheel> wheels) {
+        if (wheels.isEmpty()) return null;
+        RobotModel.OdometryWheel x = null, y = null;
+        for (RobotModel.OdometryWheel w : wheels) {
+            double r = Math.hypot(w.center()[0], w.center()[1]);
+            if (w.measuresForward()) {
+                if (x == null || r < Math.hypot(x.center()[0], x.center()[1])) x = w;
+            } else if (y == null || r < Math.hypot(y.center()[0], y.center()[1])) {
+                y = w;
+            }
+        }
+        return new double[]{x == null ? Double.NaN : x.center()[1] * 1000, y == null ? Double.NaN : y.center()[0] * 1000};
     }
 
     /** A physically valid inertia tensor: positive principal moments that satisfy the triangle inequality. */
@@ -873,8 +937,17 @@ public final class ModelBuilder {
     public static void applyTo(RobotConfig cfg, RobotModel model) {
         double[] all = MeshPart.emptyBounds();
         for (RobotModel.Group g : model.groups) for (MeshPart p : g.parts) p.addBounds(all);
-        double[] base = model.base().bounds();
+        double[] base = model.base().solidBounds();
         if (MeshPart.isEmpty(base)) base = all;
+        // A Pinpoint whose pod offsets the robot file leaves out gets the odometry wheels' places.
+        double[] pods = podOffsetsMm(model.odometryWheels);
+        if (pods != null) {
+            for (RobotConfig.Device d : cfg.devices) {
+                if (!"pinpoint".equals(d.type)) continue;
+                if (d.xPodOffsetMm == null && !Double.isNaN(pods[0])) d.xPodOffsetMm = pods[0];
+                if (d.yPodOffsetMm == null && !Double.isNaN(pods[1])) d.yPodOffsetMm = pods[1];
+            }
+        }
         cfg.chassis.lengthM = Math.max(0.05, 2 * Math.max(Math.abs(all[0]), Math.abs(all[3])));
         cfg.chassis.widthM = Math.max(0.05, 2 * Math.max(Math.abs(all[1]), Math.abs(all[4])));
         cfg.chassis.groundClearanceM = Math.max(0, base[2]);

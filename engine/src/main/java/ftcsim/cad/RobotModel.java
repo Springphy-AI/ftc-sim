@@ -20,6 +20,12 @@ public final class RobotModel {
         public final Kind kind;
         /** Triangles in the robot frame at rest. */
         public final List<MeshPart> parts = new ArrayList<>();
+        /**
+         * Parts among {@link #parts} that are drawn and weighed but don't collide: odometry wheels,
+         * which ride on the floor on springs the physics doesn't model (rigid, they would hold the
+         * robot up off its drive wheels).
+         */
+        public final List<MeshPart> noCollision = new ArrayList<>();
         /** What it is mounted on: null for the base and for groups on the base... see {@link #parentIndex}. */
         public int parentIndex = 0;
 
@@ -81,6 +87,29 @@ public final class RobotModel {
             for (MeshPart p : parts) p.addBounds(b);
             return b;
         }
+
+        /** The bounds of the parts that collide (not the {@link #noCollision} ones). */
+        public double[] solidBounds() {
+            double[] b = MeshPart.emptyBounds();
+            for (MeshPart p : parts) if (collides(p)) p.addBounds(b);
+            return b;
+        }
+
+        /** Whether a part of this group gets collision boxes. */
+        public boolean collides(MeshPart p) {
+            for (MeshPart q : noCollision) if (q == p) return false;
+            return true;
+        }
+    }
+
+    /**
+     * An odometry wheel found in the CAD: its center (robot frame at rest) and the unit direction
+     * it rolls in (along +x for one that measures forward motion, +y for sideways).
+     */
+    public record OdometryWheel(double[] center, double[] rolls) {
+        public boolean measuresForward() {
+            return Math.abs(rolls[0]) > Math.abs(rolls[1]);
+        }
     }
 
     /** Group 0 is the base; parents always come before their children. */
@@ -91,12 +120,15 @@ public final class RobotModel {
     public final List<String> notes;
     /** Short description for the Driver Station ("model.step: 312 parts, 4 links"). */
     public final String summary;
+    /** The odometry wheels found in the CAD (a STEP robot's), for the Pinpoint's pod offsets. */
+    public final List<OdometryWheel> odometryWheels;
 
-    RobotModel(List<Group> groups, double totalMass, List<String> notes, String summary) {
+    RobotModel(List<Group> groups, double totalMass, List<String> notes, String summary, List<OdometryWheel> odometryWheels) {
         this.groups = groups;
         this.totalMass = totalMass;
         this.notes = notes;
         this.summary = summary;
+        this.odometryWheels = odometryWheels;
     }
 
     public Group base() {

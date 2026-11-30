@@ -39,6 +39,8 @@ import ftcsim.sim.GameElements;
 import ftcsim.sim.GameElements.Ball;
 import ftcsim.sim.GameElements.State;
 import ftcsim.sim.RobotRig;
+import com.qualcomm.robotcore.hardware.DcMotor;
+import com.qualcomm.robotcore.hardware.HardwareMap;
 
 /**
  * Robots from CAD: a STEP assembly (converted to triangles by the Driver Station page; the
@@ -214,6 +216,78 @@ class CadImportTest {
             assertEquals(0.336, cfg.drive.wheelbaseM, 0.002, pod);
             assertEquals(0.350, cfg.drive.trackWidthM, 0.002, pod);
         }
+    }
+
+    /** Two 35 mm odometry pods where mecanum.json's Pinpoint has them, sticking out {@code below} under the drive wheels. */
+    private static List<MeshPart> pods(String pod, double below) {
+        return List.of(
+                wheel("Robot/" + pod.replace("#", "X"), 0.0175, 0.012, new double[]{0.0, -0.084, 0.0175 - below}, true),
+                wheel("Robot/" + pod.replace("#", "Y"), 0.0175, 0.012, new double[]{-0.168, 0.0, 0.0175 - below}, false));
+    }
+
+    @Test
+    void odometryWheelsAreDrawnButDontHoldTheRobotUpAndPlaceThePinpointsPods() throws Exception {
+        // A real pod is sprung: in the CAD its wheel sticks out a little under the drive wheels, here
+        // 1 mm. Rigid, it held the robot up off its wheels (and drew a "may drag" note).
+        for (String pod : new String[]{"Odometry Pod #/Omni Wheel", "Pod #/35mm Omni Wheel", "Tracking #/Wheel"}) {
+            RobotConfig cfg = RobotConfig.load(Path.of("robots/mecanum.json"), false);
+            RobotConfig.Device pinpoint = cfg.devices.stream().filter(d -> "pinpoint".equals(d.type)).findFirst().orElseThrow();
+            pinpoint.xPodOffsetMm = null;   // left out: measured from the CAD
+            pinpoint.yPodOffsetMm = null;
+            RobotModel m = mecanumWith(cfg, pods(pod, 0.001));
+            assertEquals(2, m.odometryWheels.size(), pod + ": both pods' wheels are odometry wheels");
+            RobotModel.Group base = m.base();
+            assertEquals(2, base.noCollision.size(), pod + ": drawn without colliding");
+            for (MeshPart p : base.noCollision) assertTrue(base.parts.contains(p), pod + ": still drawn with the chassis");
+            assertTrue(m.notes.stream().noneMatch(n -> n.contains("may drag")), pod + ": " + m.notes);
+            assertEquals(-84, pinpoint.xPodOffset(), 1, pod + ": the X pod is 84 mm right of the center");
+            assertEquals(-168, pinpoint.yPodOffset(), 1, pod + ": the Y pod is 168 mm behind it");
+        }
+        // Offsets the robot file gives win over the CAD's.
+        RobotConfig cfg = RobotConfig.load(Path.of("robots/mecanum.json"), false);
+        RobotConfig.Device pinpoint = cfg.devices.stream().filter(d -> "pinpoint".equals(d.type)).findFirst().orElseThrow();
+        pinpoint.xPodOffsetMm = -50.0;
+        pinpoint.yPodOffsetMm = -60.0;
+        mecanumWith(cfg, pods("Odometry Pod #/Omni Wheel", 0.001));
+        assertEquals(-50, pinpoint.xPodOffset(), 1e-9);
+        assertEquals(-60, pinpoint.yPodOffset(), 1e-9);
+    }
+
+    @Test
+    void aRobotOnItsOdometryPodsDrivesAsWithoutThem(@TempDir Path dir) throws Exception {
+        List<MeshPart> base = new ArrayList<>();
+        base.add(part("Robot/Drivetrain/Plate", 0, 0, 0.06, 0.40, 0.40, 0.01));
+        for (int sx = -1; sx <= 1; sx += 2) {
+            for (int sy = -1; sy <= 1; sy += 2) {
+                base.add(wheel("Robot/Drivetrain/104mm Mecanum Wheel", 0.052, 0.038, new double[]{sx * 0.168, sy * 0.175, 0.052}, true));
+            }
+        }
+        List<MeshPart> withPods = new ArrayList<>(base);
+        withPods.addAll(pods("Odometry Pod #/Omni Wheel", 0.001));
+        String cad = "{\"file\": \"FILE\", \"forward\": \"+x\", \"up\": \"+z\"}";
+        double[] plain = driveForward(stepRobot(dir, "plain", base, cad));
+        double[] onPods = driveForward(stepRobot(dir, "pods", withPods, cad));
+        System.out.printf("1 s forward: without pods %.3f m, %.1f deg; with pods %.3f m, %.1f deg%n", plain[0], plain[1], onPods[0], onPods[1]);
+        assertEquals(plain[0], onPods[0], 0.03 * plain[0], "as far");
+        assertEquals(0, onPods[1], 2, "straight");
+    }
+
+    /** Drives at half power for a second: {distance forward (m), turn (degrees)}. */
+    private static double[] driveForward(RobotConfig cfg) throws Exception {
+        RobotRig rig = rig(cfg);
+        run(rig, 0.5);
+        double[] p0 = {rig.body.chassis.getPosition().get0(), rig.body.chassis.getPosition().get1()};
+        double h0 = rig.body.heading();
+        HardwareMap hw = rig.createHardwareMap(new ftcsim.hal.HalSession());
+        String[] names = {"front_left_drive", "back_left_drive", "front_right_drive", "back_right_drive"};
+        for (int i = 0; i < 4; i++) {
+            DcMotor m = hw.get(DcMotor.class, names[i]);
+            if (i < 2) m.setDirection(DcMotor.Direction.REVERSE);
+            m.setPower(0.5);
+        }
+        run(rig, 1.0);
+        double dx = rig.body.chassis.getPosition().get0() - p0[0], dy = rig.body.chassis.getPosition().get1() - p0[1];
+        return new double[]{dx * Math.cos(h0) + dy * Math.sin(h0), Math.toDegrees(rig.body.heading() - h0)};
     }
 
     @Test
