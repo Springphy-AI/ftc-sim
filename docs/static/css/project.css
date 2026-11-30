@@ -4,7 +4,8 @@
 
 .publication-org { margin: 0.9rem 0 0.4rem; }
 .publication-org img { height: 48px; width: auto; display: inline-block; vertical-align: middle; }
-.publication-venue { color: var(--text-secondary); margin-bottom: 0.5rem; }
+/* Bulma's .hero.is-light gives links the text color; links in the light sections should look like links. */
+#quickstart a { color: var(--primary-color); text-decoration: underline; }
 
 #teaser { width: 100%; height: auto; border-radius: var(--border-radius); box-shadow: var(--shadow-lg); background: #16181b; }
 .teaser .subtitle { font-size: 1.05rem; line-height: 1.6; margin-top: 1rem; color: var(--text-secondary); }

@@ -30,11 +30,12 @@
   <meta property="og:image" content="https://springphy-ai.github.io/ftc-sim/static/images/social-preview.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="A simulated FTC robot shooting balls into a HIVE on the BIOBUZZ field">
+  <meta property="og:image:alt" content="A simulated FTC robot holding POLLEN near the HIVES on the BIOBUZZ field">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Programming the Robot Before It Exists: A Physics Simulator for FIRST Tech Challenge">
   <meta name="twitter:description" content="Teams run their own FTC robot code, unmodified, on simulated robots with hub firmware, bus timing, sensors and webcams.">
   <meta name="twitter:image" content="https://springphy-ai.github.io/ftc-sim/static/images/social-preview.jpg">
+  <meta name="twitter:image:alt" content="A simulated FTC robot holding POLLEN near the HIVES on the BIOBUZZ field">
 
   <meta name="citation_title" content="Programming the Robot Before It Exists: A Physics Simulator for FIRST Tech Challenge">
   <meta name="citation_author" content="Li, Lening">
@@ -95,7 +96,6 @@
                 <img src="static/images/springphy-wordmark.png" alt="Springphy AI" width="174" height="48">
               </a>
             </div>
-            <div class="is-size-6 publication-venue">Technical report (draft) · November 2026</div>
 
             <div class="publication-links">
               <span class="link-block">
@@ -122,13 +122,13 @@
     <div class="container is-max-desktop">
       <div class="hero-body">
         <video id="teaser" poster="static/images/teaser-poster.jpg" autoplay controls muted loop playsinline preload="metadata"
-               aria-label="A simulated robot shoots four POLLEN into the red HIVE, which tips after the third">
+               aria-label="A simulated robot shoots POLLEN into the red HIVE's CELL, which holds the first two and tips under the next pair">
           <source src="static/videos/teaser.mp4" type="video/mp4">
         </video>
         <h2 class="subtitle has-text-centered">
           A simulated robot runs the bundled BIOBUZZ TeleOp: it spins up its launcher and shoots POLLEN into the red HIVE's
-          open CELL. With 3 NECTAR already inside, the CELL holds 2 POLLEN; the third tips the HIVE, as FIRST's field
-          setup guide specifies. Recorded in real time.
+          open CELL. With 3 NECTAR already inside, the CELL holds the first 2 POLLEN, and the next pair tips the HIVE.
+          Recorded in real time.
         </h2>
       </div>
     </div>
@@ -142,32 +142,17 @@
           <h2 class="title is-3">Abstract</h2>
           <div class="content has-text-justified">
             <p>
-              FIRST Tech Challenge (FTC) teams build a new robot for a new game every season, and their programmers rarely
-              have a working robot to test on. Existing FTC simulators are mainly teaching tools, and none that we found
-              documents a model of the robot hub’s control loops or of the time each hardware call takes. We present a physics-based
-              simulator for FTC robots playing the 2026–27 game, BIOBUZZ. It models the field and its structures, the 56
-              game pieces, the two bistable HIVES, and up to four robots with their motors, mechanisms, sensors and webcams.
-              A robot is described in a JSON file or imported from its CAD model, in which case its arms, slides and hoods
-              become bodies on joints. Everything specific to one game is kept in a season pack, and the 2025–26 game,
-              DECODE, is included as a second pack. Matches are run from a browser version of the Driver Station.
-            </p>
-            <p>
-              Rigid-body physics runs in ODE4j with a 1 ms step, paced to the wall clock; on a desktop computer, the physics
-              of four robots and all the game pieces ran at 1.7 to 2.0 times real time, measured before the latest changes to
-              the battery and loop-timing models. We model mecanum wheels with
-              anisotropic contact friction, motors with their datasheet torque–speed curves, and the REV hub's firmware
-              control loops, battery sag and hardware-call timing. The HIVE model is calibrated against the
-              tipping table in FIRST's Event Field Setup Guide and against balls launched by a simulated robot. Webcam
-              frames are rendered in software and passed to FIRST's own AprilTag pipeline; on these frames, which have no
-              lens distortion or noise, the tag positions it reports in our tests are within 2 mm of ground truth.
-            </p>
-            <p>
-              Teams drive the simulated robots with their own robot code, compiled unmodified, and with real gamepads.
-              They can edit that code in the same page, beside the field, and deploy it from there to the physical robot
-              through their project's own Android build, a path so far tested only against stand-ins for Gradle and the
-              Android Debug Bridge (ADB). We describe the models, a test suite that runs on Windows, Linux and macOS and
-              checks the SDK's stand-ins against FIRST's code, and a planned comparison with a physical robot and field. Our
-              code is open source under the MIT license; the third-party files bundled with it keep their own licenses.
+              For low-cost robots such as those of FIRST Tech Challenge (FTC), we argue that much of the gap between
+              simulation and the real robot lies in the control stack between robot code and motors, not in the rigid-body
+              dynamics. Motor velocity and position loops run in the REV hub's firmware, and every hardware call takes time,
+              so code tuned in a simulator that leaves these out can meet a different loop rate and motor response on the
+              robot. None of the FTC simulators we found documents a model of either. We present an open-source simulator
+              that runs teams' own robot code, compiled unmodified, against models of the hub's firmware control loops, the
+              time each hardware call takes and battery sag, over ODE4j rigid-body physics at a 1&nbsp;ms step. At the
+              default call costs, for example, one mecanum TeleOp loop (four encoder reads, an IMU read, four motor writes)
+              is charged 10.5&nbsp;ms, or 7.5&nbsp;ms with bulk reads. Robots are described in JSON or imported from CAD,
+              webcam frames are rendered for FIRST's own AprilTag processor, and each season's game is a replaceable pack.
+              The call costs are still estimates, to be measured in a planned comparison with a physical robot.
             </p>
           </div>
         </div>
@@ -180,12 +165,14 @@
     <div class="container is-max-desktop">
       <div class="columns is-multiline is-centered has-text-centered">
         <div class="column fact"><p class="fact-num">1&nbsp;ms</p><p class="fact-text">physics step in ODE4j, paced to the wall clock</p></div>
-        <div class="column fact"><p class="fact-num">1,131</p><p class="fact-text">public and protected members of 111 SDK 12.0 classes checked against FIRST's jars: none that team code can use is missing there</p></div>
+        <div class="column fact"><p class="fact-num">1,131</p><p class="fact-text">public and protected members of the simulator's 111 SDK 12.0 classes, checked against the SDK's jars</p></div>
         <div class="column fact"><p class="fact-num">41</p><p class="fact-text">of FIRST's sample files, bundled with the simulator, compile unmodified</p></div>
-        <div class="column fact"><p class="fact-num">≤&nbsp;2&nbsp;mm</p><p class="fact-text">AprilTag position error on rendered, noise-free frames</p></div>
+        <div class="column fact"><p class="fact-num">≈&nbsp;2&nbsp;mm</p><p class="fact-text">largest per-axis AprilTag position error at about 0.7&nbsp;m, on rendered, noise-free frames (test limit 5&nbsp;mm)</p></div>
         <div class="column fact"><p class="fact-num">245</p><p class="fact-text">tests, run on Windows, Linux and macOS</p></div>
       </div>
-      <p class="has-text-centered fact-note">The SDK, sample and AprilTag numbers come from the simulator's own tests; the 1&nbsp;ms step is a setting. None has been compared with a physical robot yet; Section 10 of the report plans that comparison.</p>
+      <p class="has-text-centered fact-note">The SDK, sample and AprilTag numbers come from the simulator's own tests; the 1&nbsp;ms step is fixed in the code. Of the 1,131 members, 1,116 are declared in the SDK's jars; the other 15 are
+        Object overrides, members only the simulator's own types reach, and two HardwareMap constructors that robot code
+        never calls. None of these numbers has been compared with a physical robot yet; that comparison is planned.</p>
     </div>
   </section>
 
@@ -221,7 +208,8 @@
         <p>The simulator is one Java process plus a browser page. The team's own project, a robot file for each robot and the
           season pack of the game being played describe what is simulated. They meet in one rigid-body world stepped every
           millisecond, which the robots, sensors, webcams and Driver Station all read from or write to. The page's code
-          editor saves the team's files, and deploy builds the same project for the real robot.</p>
+          editor saves the team's files, and deploy builds the same project for the real robot, a path so far tested only
+          with stand-ins for Gradle and ADB.</p>
         <figure class="ftc-figure"><img src="figures/architecture.svg" alt="System architecture, from the code editor and the team's project to the browser and the real robot" loading="lazy">
           <figcaption>System architecture, from the team's project to the browser, and back to the real robot.</figcaption></figure>
       </div>
@@ -239,29 +227,32 @@
 
       <div class="feature">
         <h3 class="title is-4">Motors, hub firmware and the time each hardware call takes</h3>
-        <p>Motors follow their datasheet torque–speed curves, the REV hub's control loops run as they do in its firmware,
-          and every hardware call costs bus time: by default 1&nbsp;ms per hub command and 2.5&nbsp;ms per I2C read. At
-          these costs a mecanum TeleOp loop comes to about 95 loops per second without bulk reads and about 133 with them,
-          so control code is tuned at a loop period like the robot's. The costs are estimates until they are measured on a
-          robot.</p>
+        <p>Motors follow their datasheet torque–speed curves, the REV hub's run modes and velocity PIDF are modeled on its
+          firmware, and every hardware call costs bus time: by default 1&nbsp;ms per hub command and 2.5&nbsp;ms per I2C
+          read. At these costs a mecanum TeleOp loop is charged 10.5&nbsp;ms (about 95 loops per second in a LinearOpMode) without bulk
+          reads and 7.5&nbsp;ms (about 133) with them, so the loop period depends on the hardware calls the code makes, as
+          on the robot. The costs are estimates until they are measured on a robot.</p>
         <figure class="ftc-figure"><img src="figures/loop-timing.svg" alt="One control loop drawn to scale, with and without bulk reads" loading="lazy">
           <figcaption>One control loop at the simulator's default costs, drawn to scale, with and without bulk reads.</figcaption></figure>
       </div>
 
       <div class="feature">
         <h3 class="title is-4">Robots from CAD</h3>
-        <p>A robot file can point at the team's STEP or URDF model. A STEP file is converted once, in the browser, by
-          OpenCascade compiled to WebAssembly. Masses, oriented collision boxes and the joints of arms, slides and hoods
-          come from the meshes, and the robot's own motors and servos drive those joints.</p>
+        <p>A robot file can point at the team's STEP or URDF model. A STEP file is converted once: in the browser by
+          OpenCascade compiled to WebAssembly, or, for an assembly too big for that, by a script that runs the full
+          OpenCascade library on the computer. The mass distribution, oriented collision boxes and drive wheels come from
+          the meshes. Each arm, slide or hood needs one entry in the robot file, naming its parts, its device and its
+          limits, and the robot's own motors and servos then drive those joints.</p>
         <figure class="ftc-figure"><img src="figures/cad-import.svg" alt="From a STEP or URDF file to a simulated robot" loading="lazy">
           <figcaption>From a STEP or URDF file to a simulated robot.</figcaption></figure>
       </div>
 
       <div class="feature">
         <h3 class="title is-4">FIRST's own vision code on rendered frames</h3>
-        <p>Each webcam's view is rendered in software and passed through FIRST's unmodified VisionPortal processors and
-          AprilTag library, with the lens taken from the SDK's calibration table. On these noise-free frames, tag
-          positions are within 2&nbsp;mm of ground truth. Lens distortion, motion blur and sensor noise are not modeled
+        <p>Each webcam's view is rendered in software and passed to FIRST's unmodified AprilTagProcessor and AprilTag Java
+          library, with the lens taken from the SDK's calibration table. Underneath, the C detector is OpenFTC's source
+          compiled for PCs, with a fix for a thread-pool race. On these noise-free frames, tags about 0.7&nbsp;m away are
+          solved to within 2&nbsp;mm of ground truth on each axis. Lens distortion, motion blur and sensor noise are not modeled
           yet, so a robot's camera will do worse.</p>
         <figure class="ftc-figure"><img src="figures/vision-pipeline.svg" alt="Path of one webcam frame through the vision pipeline" loading="lazy">
           <figcaption>Path of one webcam frame through the vision pipeline.</figcaption></figure>
@@ -289,7 +280,7 @@
               <tr><th>Game pieces</th><td>40 POLLEN, 8 red and 8 blue NECTAR</td><td>36 ARTIFACTS: 24 purple, 12 green</td></tr>
               <tr><th>Each robot</th><td>Holds 4; pre-load 4 POLLEN</td><td>Holds 3; pre-load 2 purple, 1 green</td></tr>
               <tr><th>AprilTags</th><td>30–45, on the HIVES</td><td>20 and 24 on the GOALS; 21–23 on the OBELISK</td></tr>
-              <tr><th>Java in the pack</th><td>6 files, 827 lines</td><td>2 files, 194 lines</td></tr>
+              <tr><th>Java in the pack</th><td>6 files, 830 lines</td><td>2 files, 194 lines</td></tr>
             </tbody>
           </table>
         </div>
@@ -301,7 +292,15 @@
   <section class="section hero is-light" id="quickstart">
     <div class="container is-max-desktop content">
       <h2 class="title is-3">Quick start</h2>
-      <p>Install JDK 17 or newer, then start the simulator with your FtcRobotController project:</p>
+      <p>Install JDK 17 or newer, get the simulator, and start it from its folder with your FtcRobotController project:</p>
+      <p class="command-label">Get the simulator</p>
+      <div class="command">
+        <pre><code>git clone https://github.com/Springphy-AI/ftc-sim.git
+cd ftc-sim</code></pre>
+        <button class="copy-command-btn" onclick="copyCommand(this)" title="Copy the commands" aria-label="Copy the commands that get the simulator">
+          <svg class="fa-icon" viewBox="0 0 448 512" aria-hidden="true" focusable="false"><path fill="currentColor" d="M320 448v40c0 13.255-10.745 24-24 24H24c-13.255 0-24-10.745-24-24V120c0-13.255 10.745-24 24-24h72v296c0 30.879 25.121 56 56 56h168zm0-344V0H152c-13.255 0-24 10.745-24 24v368c0 13.255 10.745 24 24 24h272c13.255 0 24-10.745 24-24V128H344c-13.2 0-24-10.8-24-24zm120.971-31.029L375.029 7.029A24 24 0 0 0 358.059 0H352v96h96v-6.059a24 24 0 0 0-7.029-16.97z"/></svg><span class="copy-text">Copy</span>
+        </button>
+      </div>
       <p class="command-label">Windows</p>
       <div class="command">
         <pre><code>.\run-sim.bat --project "C:\path\to\FtcRobotController"</code></pre>
@@ -317,8 +316,8 @@
         </button>
       </div>
       <p>The Driver Station opens at <code>http://localhost:8080</code>: pick an OpMode, press INIT, then START. Without
-        <code>--project</code> it runs the bundled examples and FIRST's samples. <code>--robots 4</code> plays a full
-        match, and <code>--season decode</code> switches to the DECODE field. The
+        <code>--project</code> it runs the bundled examples and FIRST's samples. <code>--robots 4</code> puts four robots
+        on the field, and <code>--season decode</code> switches to the DECODE field. The
         <a href="https://github.com/Springphy-AI/ftc-sim#readme" target="_blank" rel="noopener">README</a> lists every option.</p>
     </div>
   </section>
