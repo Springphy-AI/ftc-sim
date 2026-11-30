@@ -1003,8 +1003,7 @@ Station page loads.
 | `robots/` | Robot descriptions; `robots/cad/` holds the CAD models of the CAD examples |
 | `seasons/` | One season pack per FTC game: its `season.json` and its Java ([Seasons](#seasons)) |
 | `tools/` | `step2cadmesh.py`, which converts a STEP file too big for the Driver Station page ([Big assemblies](#big-assemblies)) |
-| `paper/` | The technical report (LaTeX source, figures, bibliography) |
-| `docs/` | The project page, served by GitHub Pages; `docs/figures/src/` draws the report's figures |
+| `docs/` | The project page, served by GitHub Pages; `docs/figures/src/` draws its figures and the technical report's (the report's source is kept privately for now) |
 
 ## License
 
