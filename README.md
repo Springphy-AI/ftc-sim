@@ -78,6 +78,29 @@ FTC/
       our-robot.json
 ```
 
+To set them up:
+
+1. Make a folder for all three, such as `FTC/`, and go into it.
+2. Get the simulator: `git clone https://github.com/Springphy-AI/ftc-sim.git` (this makes
+   `ftc-sim/`).
+3. Get your team's robot code next to it: clone your team's FtcRobotController repository, or
+   FIRST's ([FtcRobotController](https://github.com/FIRST-Tech-Challenge/FtcRobotController)) to
+   start fresh.
+4. Make the robots folder, with a first profile copied from the simulator's example robot:
+
+   ```sh
+   mkdir -p cad_robots/sim-profiles
+   cp ftc-sim/robots/mecanum.json cad_robots/sim-profiles/our-robot.json
+   ```
+
+   ```bat
+   mkdir cad_robots\sim-profiles
+   copy ftc-sim\robots\mecanum.json cad_robots\sim-profiles\our-robot.json
+   ```
+
+5. In that profile, rename the devices to match your Driver Station configuration, and add your
+   robot's CAD if you have it (below).
+
 Then start the simulator from `ftc-sim/` (the folder `git clone` makes) with your project and
 your robot's profile:
 
