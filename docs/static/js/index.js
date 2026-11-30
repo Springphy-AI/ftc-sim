@@ -68,8 +68,23 @@ function inlineFigures() {
 
 document.addEventListener('DOMContentLoaded', () => {
   if (window.bulmaCarousel) {
-    bulmaCarousel.attach('.carousel', {
+    const carousels = bulmaCarousel.attach('.carousel', {
       slidesToScroll: 1, slidesToShow: 1, loop: true, infinite: true, autoplay: true, autoplaySpeed: 6000,
+      // One slide at every width: the plugin's default breakpoints show 2 or 3 slides between 481 and 768 px,
+      // and with three slides that leaves the carousel empty.
+      breakpoints: [],
+    });
+    // The plugin lays the slides out again only when a breakpoint changes how many it shows, so with one slide
+    // everywhere a resize or a phone's rotation would keep the old slide width: lay them out again ourselves
+    // (the vendored plugin's own step for a breakpoint change; it is not public API, so check it on an update).
+    let width = window.innerWidth, timer;
+    window.addEventListener('resize', () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (window.innerWidth === width) return;
+        width = window.innerWidth;
+        carousels.forEach((c) => c._breakpoint?.apply());
+      }, 150);
     });
   }
   inlineFigures();
