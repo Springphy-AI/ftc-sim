@@ -72,5 +72,10 @@
   .ftc-figure figcaption::after { content: " Tap the figure to open it full size."; }
 }
 
+/* The arXiv button, disabled until arXiv announces the report: spaced as the link buttons are, and it does not lift
+   or change color on hover. */
+.link-block > button.button { margin: 8px 4px; font-family: inherit; }
+.button.is-dark[disabled]:hover { transform: none; box-shadow: var(--shadow-md); background: var(--text-primary) !important; }
+
 /* Font Awesome icons inlined as SVG (sized as its script sized them) */
 .fa-icon { display: inline-block; height: 1em; width: auto; overflow: visible; vertical-align: -0.125em; }
