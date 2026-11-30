@@ -24,7 +24,7 @@ def architecture():
     Y = 104   # everything below the top row (editing and deploying) moves down by one row
     with f.group("sdk-layer"):
         f.rect(24, Y + 160, 688, 120, fill="tint", stroke="edge")
-        f.text("b-title", 40, Y + 182, "FTC SDK 12.0 API, checked against FIRST’s jars (111 classes, 1,130 members)", weight=600)
+        f.text("b-title", 40, Y + 182, "FTC SDK 12.0 API, checked against FIRST’s jars (111 classes, 1,131 members)", weight=600)
     with f.group("connectors"):
         f.line(124, 128, 124, Y + 56, arrow="end")
         f.path(f"M224 {Y + 76}H246V92H268", arrow="end")
@@ -606,9 +606,100 @@ def match():
     return f
 
 
+# ---------------------------------------------------------------------------- collision boxes
+BOXES_JSON = os.path.join(os.path.dirname(os.path.abspath(__file__)), "collision-boxes.json")
+
+
+def collision_boxes():
+    """Two parts and the boxes the simulator fits to them (collision-boxes.json, from CollisionBoxes.java)."""
+    data = json.load(open(BOXES_JSON, encoding="utf-8"))
+    f = Fig("collision-boxes", 290, "The smallest boxes that hold each part",
+            "To one scale; hidden box edges dashed", width=380)
+    dot = lambda a, b: a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+    S = 540   # px per meter, both panels
+
+    def corners(b):
+        c, s, r = b["center"], b["size"], b["rotation"]
+        out = {}
+        for i in (-1, 1):
+            for j in (-1, 1):
+                for k in (-1, 1):
+                    v = (i * s[0] / 2, j * s[1] / 2, k * s[2] / 2)
+                    out[(i, j, k)] = tuple(c[m] + r[3 * m] * v[0] + r[3 * m + 1] * v[1] + r[3 * m + 2] * v[2] for m in range(3))
+        return out
+
+    def faces(b):
+        """(corner keys counter-clockwise seen from outside, outward normal) of a box's six faces."""
+        r = b["rotation"]
+        axis = lambda a: (r[a], r[3 + a], r[6 + a])
+        out = []
+        for a in range(3):
+            for sign in (-1, 1):
+                keys = []
+                for (p, q) in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+                    key = [0, 0, 0]
+                    key[a] = sign
+                    key[(a + 1) % 3], key[(a + 2) % 3] = p, q
+                    keys.append(tuple(key))
+                n = tuple(sign * x for x in axis(a))
+                out.append((keys, n))
+        return out
+
+    def panel(slug, cx, cy, part, label, note, az, el):
+        az, el = math.radians(az), math.radians(el)
+        right = (-math.sin(az), math.cos(az), 0.0)
+        up = (-math.sin(el) * math.cos(az), -math.sin(el) * math.sin(az), math.cos(el))
+        toward = (math.cos(el) * math.cos(az), math.cos(el) * math.sin(az), math.sin(el))   # toward the viewer
+        pts = [p for piece in part["pieces"] + part["boxes"] for p in corners(piece).values()]
+        xs = [dot(p, right) for p in pts]
+        ys = [-dot(p, up) for p in pts]
+        ox, oy = cx - S * (min(xs) + max(xs)) / 2, cy - S * (min(ys) + max(ys)) / 2
+        scr = lambda p: (ox + S * dot(p, right), oy - S * dot(p, up))
+        drawn = []
+        for piece in part["pieces"]:
+            cs = corners(piece)
+            for keys, n in faces(piece):
+                if dot(n, toward) <= 1e-9:
+                    continue
+                depth = sum(dot(cs[k], toward) for k in keys) / 4
+                light = max(0.0, dot(n, (0.3, -0.5, 0.81)))
+                drawn.append((depth, [scr(cs[k]) for k in keys], 0.5 - 0.38 * light))
+        with f.group(f"{slug}-part"):
+            for _, poly, shade in sorted(drawn, key=lambda d: d[0]):
+                f.polygon(poly, fill="tint", stroke="edge", sw=0.6)
+                f.polygon(poly, fill="quiet", stroke="none", op=round(shade, 2))
+        with f.group(f"{slug}-boxes"):
+            for b in part["boxes"]:
+                cs = corners(b)
+                front = [set(keys) for keys, n in faces(b) if dot(n, toward) > 1e-9]
+                for key, p in cs.items():
+                    for a in range(3):
+                        if key[a] != -1:
+                            continue
+                        other = list(key)
+                        other[a] = 1
+                        other = tuple(other)
+                        seen = any(key in fc and other in fc for fc in front)
+                        (x1, y1), (x2, y2) = scr(p), scr(cs[other])
+                        if seen:
+                            f.line(x1, y1, x2, y2, stroke="accent", sw=1.6)
+                        else:
+                            f.line(x1, y1, x2, y2, stroke="accent", sw=1, dash="3 2.5")
+        f.text(f"{slug}-label", cx, cy + 98, label, anchor="middle", size=11.5, weight=600, maxw=170)
+        f.text(f"{slug}-note", cx, cy + 114, note, anchor="middle", size=11.5, fill="quiet", maxw=170)
+
+    fr, pl = data["frame"], data["plate"]
+    panel("frame", 108, 150, fr, "(a) Γ-shaped arm frame",
+          f"{len(fr['boxes'])} boxes, {fr['boxes_m3'] / fr['solid_m3']:.1f}× its volume", -58, 24)
+    panel("plate", 284, 150, pl, "(b) Plate with a rib",
+          f"{len(pl['boxes'])} boxes, {pl['boxes_m3'] / pl['solid_m3']:.1f}× its volume", -22, 40)
+    return f
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    for build in (architecture, field_map, hive_seesaw, mecanum, loop_timing_static, cad_import, vision, match):
+    for build in (architecture, field_map, hive_seesaw, mecanum, loop_timing_static, cad_import, vision, match,
+                  collision_boxes):
         fig = build()
         with open(os.path.join(OUT, fig.slug + ".svg"), "w", encoding="utf-8", newline="\n") as fh:
             fh.write(fig.svg())
